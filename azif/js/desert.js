@@ -516,6 +516,7 @@ void main(){
       const gl = AZ.gl;
       gl.clearColor(0, 0, 0, 0);
       for (const t of [this.sim.read, this.sim.write]) { t.bind(); gl.clear(gl.COLOR_BUFFER_BIT); }
+      this.lit = null;
     }
     stepSim(dt, o) {
       o = o || {};
@@ -527,7 +528,7 @@ void main(){
         uBrush: b ? b.seg : [0, 0, 0, 0], uBrushP: b ? [b.r, b.depth, b.push, b.amt] : [1, 0, 0, 0],
         uKick: k || [0, 0, 1, 0], uCarveP: [c.t, c.depth, 0, c.on ? 1 : 0],
       }, this.sim.write);
-      this.sim.swap();
+      this.sim.swap(); this.lit = null;
     }
     // Old avalanche scars, so the face has a past.
     weather(n, seedStart) {
@@ -540,6 +541,8 @@ void main(){
     bakeRelief(env, time) {
       const h = this.night[0], T = [h.a[2], 0, h.a[3]], D = M.norm([-h.a[3], -TAN_R, h.a[2]]), N = M.norm([-h.a[3] * SIN_R, COS_R, h.a[2] * SIN_R]);
       const L = env.keyDir;
+      if (this.lit && M.len(M.sub(L, this.lit)) < 4e-4) return; // nothing moved, neither sand nor moon
+      this.lit = L.slice();
       AZ.pass(this.pr.relief, {
         uS: this.sim.read, uPx: [1 / this.simW, 1 / this.simH], uCell: [this.size[0] / this.simW, this.size[1] / this.simH / COS_R],
         uLoc: [M.dot(L, T), M.dot(L, D), Math.max(M.dot(L, N), 0.05)], uAmp: 1, uTime: time, uRoll: 1.9, uReach: 1.5 * this.simW / 1024,
@@ -598,17 +601,21 @@ void main(){
       this.updateSky(env);
       const focus = o.scene === 'dawn' ? [0, 0, -30] : [-4, 4, -44], ext = o.scene === 'dawn' ? 150 : 118;
       const lvp = this.lightVP(env, focus, ext), gnd = o.scene === 'dawn' ? [0.5, 30, 0] : [0.95, 46, 0.12];
-      // shadow map
-      this.shadow.bind();
-      gl.colorMask(false, false, false, false);
-      gl.clearDepth(1);
-      gl.depthMask(true);
-      gl.clear(gl.DEPTH_BUFFER_BIT);
-      gl.enable(gl.POLYGON_OFFSET_FILL);
-      gl.polygonOffset(2.2, 3);
-      this.drawTerrain(this.pr.depth, { uVP: lvp, uGrid: [0, -20, 1.2, 2600], uGround: gnd, uReliefH: this.noise, uReliefAmp: 0 }, set, { max: o.scene === 'dawn' ? 4 : 3, noGround: true });
-      gl.disable(gl.POLYGON_OFFSET_FILL);
-      gl.colorMask(true, true, true, true);
+      // shadow map: the dunes stand still, so it is redrawn only when the light turns
+      const cast = this.cast && this.cast.scene === o.scene && M.len(M.sub(env.keyDir, this.cast.L)) < 2e-4;
+      if (!cast) {
+        this.cast = { scene: o.scene, L: env.keyDir.slice(), vp: lvp };
+        this.shadow.bind();
+        gl.colorMask(false, false, false, false);
+        gl.clearDepth(1);
+        gl.depthMask(true);
+        gl.clear(gl.DEPTH_BUFFER_BIT);
+        gl.enable(gl.POLYGON_OFFSET_FILL);
+        gl.polygonOffset(2.2, 3);
+        this.drawTerrain(this.pr.depth, { uVP: lvp, uGrid: [0, -20, 1.2, 2600], uGround: gnd, uReliefH: this.noise, uReliefAmp: 0 }, set, { max: o.scene === 'dawn' ? 4 : 3, noGround: true });
+        gl.disable(gl.POLYGON_OFFSET_FILL);
+        gl.colorMask(true, true, true, true);
+      }
 
       o.target.bind();
       gl.clearColor(0, 0, 0, 1);
@@ -618,7 +625,7 @@ void main(){
         uVP: cam.vp, uCam: cam.pos, uGrid: [0, o.scene === 'dawn' ? 0 : -20, 1.2, 2600], uGround: gnd, uL: env.keyDir, uKey: env.key, uAmbS: env.ambS, uAmbG: env.ambG,
         uAlb: env.alb, uAlb2: env.alb2, uGlow: env.glow, uGlowD: env.glowD, uWind: wd, uTime: time, uFogD: env.fogD, uFogH: env.fogH, uFogGain: env.fogGain, uRipAmt: env.ripple, uGlit: env.glitter,
         uDust: env.dust, uNightDesat: env.desat, uHeapA: env.heap, uSky: this.lut, uRip: this.rip, uNoise: this.noise, uRelief: patch ? patch.relief : this.relief, uReliefH: patch ? patch.height : this.noise,
-        uReliefAmp: patch ? patch.amp : 0, uShadow: this.shadow, uLightVP: lvp, uShadowSoft: env.shadowSoft, uPulse: [].concat(...this.pulses),
+        uReliefAmp: patch ? patch.amp : 0, uShadow: this.shadow, uLightVP: this.cast.vp, uShadowSoft: env.shadowSoft, uPulse: [].concat(...this.pulses),
       };
       this.drawTerrain(this.pr.terrain, common, set, { relief: o.scene !== 'dawn', patch: patch ? patch.rect : null });
 

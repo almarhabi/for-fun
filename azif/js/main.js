@@ -220,8 +220,8 @@
     const env = AZ.envDawn(sel, view.tall ? M.mix(-28, -10, M.smooth(6.75, 7.15, c)) : -26);
     const gone = M.smooth(7.06, 7.46, c), size = q.tier > 1 ? 1024 : q.tier ? 768 : 512;
     if (!d.heap) { d.heap = AZ.target(size, size, 'rgba16f'); d.rel = AZ.target(size, size, 'rgba16f', { mip: true }); }
-    if (name.heap || Math.abs(gone - d.gone) > 0.0015) { ros.bakeHeap(name.s, d.HALF / d.R, { width: 0.0235, gone, wind: env.wind }, d.heap); d.gone = gone; name.heap = false; }
-    desert.bakePatchRelief(d.heap, d.HALF, 0.62, env, app.time, 2.6, d.rel);
+    if (name.heap || Math.abs(gone - d.gone) > 0.0015) { ros.bakeHeap(name.s, d.HALF / d.R, { width: 0.0235, gone, wind: env.wind }, d.heap); d.gone = gone; name.heap = false; d.lit = null; }
+    if (!d.lit || M.len(M.sub(env.keyDir, d.lit)) > 4e-4) { desert.bakePatchRelief(d.heap, d.HALF, 0.62, env, app.time, 2.6, d.rel); d.lit = env.keyDir.slice(); }
     env.dust = M.mix(0.25, 0.95, M.smooth(7.02, 7.2, c) * (1 - 0.55 * M.smooth(7.5, 7.8, c)));
     cam = camOf(rig.dawn, c, 0.9 * M.smooth(6.12, 6.5, c));
     desert.render(cam, env, app.time, { scene: 'dawn', target: post.ms, patch: { rect: [0, 0, d.HALF, 0], relief: d.rel, height: d.heap, amp: 0.62 } });
