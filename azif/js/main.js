@@ -18,7 +18,7 @@
   function goTo(c, smooth) { const i = Math.min(N - 1, Math.floor(c)); W.scrollTo({ top: tops[i] + (c - i) * highs[i] + 1, behavior: smooth && !calm.matches ? 'smooth' : 'auto' }); }
 
   // twelve hours, eight of them stops
-  const HOURS = ['الشفق', 'الغسق', 'العتمة', 'السُّدفة', 'الفحمة', 'الزُّلّة', 'الزُّلفة', 'البُهرة', 'السَّحَر', 'الفجر', 'الصبح', 'الصباح'], STOP = [null, 0, 1, null, 2, null, 3, 4, 5, 6, null, 7], REST = [0.02, 0.12, 0.10, 0.16, 0.36, 0.3, 0.6, 0.55];
+  const HOURS = ['الشفق', 'الغسق', 'العتمة', 'السُّدفة', 'الفحمة', 'الزُّلّة', 'الزُّلفة', 'البُهرة', 'السَّحَر', 'الفجر', 'الصبح', 'الصباح'], STOP = [null, 0, 1, null, 2, null, 3, 4, 5, 6, null, 7], REST = [0.02, 0.12, 0.10, 0.16, 0.42, 0.3, 0.6, 0.55];
   const navL = [];
   HOURS.forEach((h, k) => {
     const li = D.createElement('li'), i = STOP[k];
@@ -45,6 +45,7 @@
       $('#hour').classList.add('swap'); clearTimeout(hourT);
       hourT = setTimeout(() => { $('#hour b').textContent = CH[i].dataset.name; $('#hour span').textContent = 'الساعة ' + CH[i].dataset.nth + ' من الليل'; $('#hour').classList.remove('swap'); }, 420);
     }
+    B.classList.toggle('day', c > 6.85);
     B.classList.toggle('late', W.scrollY > app.foot - W.innerHeight * 0.75);
   }
 
@@ -54,7 +55,7 @@
 
   function rigs(asp) {
     const tall = asp < 0.85; view.tall = tall; view.asp = asp;
-    view.box = tall ? [0.0, 0.10, 0.86, 0] : [0.07, -0.10, M.clamp(0.46 * (1.78 / asp), 0.40, 0.72), 0];
+    view.box = tall ? [0.06, -0.06, 0.84, 0] : [0.07, -0.10, M.clamp(0.46 * (1.78 / asp), 0.40, 0.72), 0];
     rig.night = new AZ.Rig(tall ? [
       { c: 0, pos: [8, 7, 36], at: [-9, 12.5, -50], fov: 50 }, { c: 0.55, pos: [8, 7.1, 34], at: [-9, 12.7, -50], fov: 50 },
       { c: 1.02, pos: [16, 22, 52], at: [-20, 40, -90], fov: 54 }, { c: 1.34, pos: [18, 25, 54], at: [-22, 41, -90], fov: 54 },
@@ -73,17 +74,21 @@
     ] : [
       { c: 2.94, pos: [0, 8.5, 16.5], at: [0, 0.4, -3], fov: 32 }, { c: 3.14, pos: [0, 5.0, 14.2], at: [0, 1.3, -4], fov: 31, sh: -0.20 }, { c: 3.75, pos: [0.8, 4.4, 12.4], at: [0.2, 1.4, -5], fov: 31, sh: -0.20 }, { c: 4.08, pos: [0, 9, 12], at: [0, 0, 0], fov: 32 },
     ]);
-    // plate: distance chosen so the disc always fits
-    const fov = tall ? 44 : 34, tn = Math.tan((fov * Math.PI) / 360), D0 = Math.max(tall ? 0 : 3.55, 1.17 / (tn * asp)), Dt = Math.max(1.16 / tn, 1.16 / (tn * asp));
-    view.fov = fov; view.top = Dt;
+    // The plate shares the screen with words: beside them when there is width, above them when there is not.
+    const fov = tall ? 44 : 34, tn = Math.tan((fov * Math.PI) / 360), Dt = Math.max(1.16 / tn, 1.16 / (tn * asp)), px = view.h || 720, side = asp >= 1.45, low = px < 520;
+    const key = (c, el, o) => { // o: ui = pixels taken by text below, hw/hh = largest half width and height on screen
+      const e = (el * Math.PI) / 180, top = tall ? 84 : low ? 10 : 46, free = (px - (o.ui || 0) - top) / px, hh = o.ui ? free * 0.95 : o.hh || 0.84;
+      return { c, pos: [el, Math.max(1 / (tn * asp * o.hw) + 0.8 * Math.cos(e), (Math.sin(e) * 1.05) / (tn * hh)) * (o.k || 1), 0], at: [0, 0, 0], fov, sx: o.sx || 0, sh: o.ui ? 1 - (2 * top) / px - free : 0 };
+    };
+    const talk = side ? { hw: 0.5, sx: -0.28 } : { hw: 0.86, ui: tall ? 250 : 220 }, play = { hw: tall ? 0.9 : 0.66, ui: tall ? 326 : low ? 156 : 236 }, sign = side ? { hw: 0.5, sx: -0.27, hh: 0.88 } : { hw: 0.9, ui: tall ? 290 : 270 };
     rig.plate = new AZ.Rig([
-      { c: 3.95, pos: [70, D0 * 1.25, 0], at: [0, 0, 0], fov, sh: tall ? 0.16 : 0.08 }, { c: 4.16, pos: [tall ? 50 : 44, D0, 0], at: [0, 0, 0], fov, sh: tall ? 0.18 : 0.14 }, { c: 4.9, pos: [tall ? 56 : 50, D0, 0], at: [0, 0, 0], fov, sh: tall ? 0.18 : 0.16 },
-      { c: 5.24, pos: [66, D0 * 1.04, 0], at: [0, 0, 0], fov, sh: tall ? 0.20 : 0.20 }, { c: 5.80, pos: [70, D0 * 1.06, 0], at: [0, 0, 0], fov, sh: tall ? 0.20 : 0.20 }, { c: 5.94, pos: [90, Dt, 0], at: [0, 0, 0], fov, sh: 0 },
+      key(3.95, 70, Object.assign({}, talk, { k: 1.3, sx: 0 })), key(4.14, side ? 46 : 50, talk), key(4.31, side ? 47 : 51, talk), key(4.40, 52, play), key(4.92, 56, play),
+      key(5.08, 66, sign), key(5.83, 70, sign), { c: 5.95, pos: [90, Dt, 0], at: [0, 0, 0], fov },
     ]);
     const H = 34 * Dt;
     rig.dawn = new AZ.Rig(tall ? [
-      { c: 5.9, pos: [0, H, 0.1], at: [0, 0, 0], fov }, { c: 6.10, pos: [0, H * 0.98, 0.1], at: [0, 0, 0], fov }, { c: 6.46, pos: [0, 74, 66], at: [0, 0, 2], fov: 50, sh: -0.02 },
-      { c: 7.0, pos: [3, 46, 74], at: [-1, 4, -14], fov: 56, sh: -0.10 }, { c: 7.5, pos: [4, 34, 74], at: [-3, 9, -30], fov: 56, sh: -0.12 }, { c: 8, pos: [4, 30, 72], at: [-5, 12, -40], fov: 56, sh: -0.12 },
+      { c: 5.9, pos: [0, H, 0.1], at: [0, 0, 0], fov }, { c: 6.10, pos: [0, H * 0.98, 0.1], at: [0, 0, 0], fov }, { c: 6.46, pos: [0, 112, 78], at: [0, 0, 2], fov: 56 },
+      { c: 6.98, pos: [1, 78, 86], at: [0, 1, -8], fov: 57, sh: -0.04 }, { c: 7.44, pos: [4, 36, 76], at: [-3, 8, -28], fov: 56, sh: -0.12 }, { c: 8, pos: [4, 30, 72], at: [-5, 12, -40], fov: 56, sh: -0.12 },
     ] : [
       { c: 5.9, pos: [0, H, 0.1], at: [0, 0, 0], fov }, { c: 6.10, pos: [0, H * 0.97, 0.1], at: [0, 0, 0], fov }, { c: 6.46, pos: [1, 62, 56], at: [0, 0, 1], fov: 42 },
       { c: 7.0, pos: [5, 33, 57], at: [0, 0, -14], fov: 48 }, { c: 7.5, pos: [6, 24, 56], at: [-2, 4, -30], fov: 48 }, { c: 8, pos: [6, 20, 54], at: [-4, 7, -40], fov: 48 },
@@ -114,7 +119,7 @@
     const n = night;
     if (app.entered && c < 1.2 && n.word === 'none' && n.heal <= 0) { n.word = 'writing'; desert.carve.t = -0.12; desert.carve.on = true; }
     if (n.word === 'writing') { desert.carve.t += dt / (calm.matches ? 1.2 : 5.4); n.busy = 1.4; n.hiss = Math.max(n.hiss, 0.22); if (desert.carve.t > 1.04) { desert.carve.on = false; n.word = 'done'; n.written = true; } }
-    if (c > 1.75 && n.word !== 'none') { desert.carve.on = false; n.word = 'none'; n.written = false; n.heal = 2.4; }
+    if (c > 1.37 && n.word !== 'none') { desert.carve.on = false; n.word = 'none'; n.written = false; n.heal = 2.4; }
     if (n.heal > 0) { n.heal -= dt; n.busy = 0.6; }
     let seg = null, amt = 0;
     const hand = c > 2.12 && c < 2.92;
@@ -197,7 +202,7 @@
     if (n.blend < 1) plate.updateField(dt, false);
     n.kick = Math.max(0, n.kick - dt);
     const res = M.clamp(plate.level / 40, 0.45, 1.05), live = M.smooth(0, 0.6, t.on);
-    plate.drive = live * M.mix(res, 1 + 0.5 * M.sat(n.kick), n.blend) * (1 - M.smooth(5.82, 5.92, c));
+    plate.drive = live * M.mix(res, 1 + 0.5 * M.sat(n.kick), n.blend) * (1 - 0.5 * M.smooth(5.82, 5.92, c));
     const k = Math.max(1, Math.min(2, Math.round(dt * 60)));
     const o = plateO(); for (let i = 0; i < k; i++) plate.step(dt / k, o);
   }
@@ -212,7 +217,7 @@
   const dawn = (app.dawn = { gone: -1, HALF: 44, R: 34 });
   function drawDawn(c, target) {
     const d = dawn, sel = c < 6.5 ? M.mix(-5.5, 0.4, M.smooth(6.08, 6.5, c)) : c < 7 ? M.mix(0.4, 4.6, (c - 6.5) * 2) : M.mix(4.6, 9.5, M.smooth(7, 8, c) * 0.9 + 0.1 * (c - 7));
-    const env = AZ.envDawn(sel, view.tall ? -9 : -26);
+    const env = AZ.envDawn(sel, view.tall ? M.mix(-28, -10, M.smooth(6.75, 7.15, c)) : -26);
     const gone = M.smooth(7.06, 7.46, c), size = q.tier > 1 ? 1024 : q.tier ? 768 : 512;
     if (!d.heap) { d.heap = AZ.target(size, size, 'rgba16f'); d.rel = AZ.target(size, size, 'rgba16f', { mip: true }); }
     if (name.heap || Math.abs(gone - d.gone) > 0.0015) { ros.bakeHeap(name.s, d.HALF / d.R, { width: 0.0235, gone, wind: env.wind }, d.heap); d.gone = gone; name.heap = false; }
@@ -267,12 +272,16 @@
     if (W.scrollY < app.foot) draw(c, w); // nothing to draw once the notes cover the screen
     sing(c, dt); show(c, dt);
   }
-  // Trade pixels for smoothness when the device asks for it.
+  // Trade pixels for smoothness when the device asks for it. If fewer pixels do not help
+  // (a screen capped at 30 Hz, a slow processor), give the sharpness back and stop asking.
+  const pace = { med: 0, was: 1, done: false };
   function adapt(gap) {
-    if (gap > 400 || !app.entered) { slow.length = 0; return; }
-    slow.push(gap); if (slow.length < 50) return;
-    const s = slow.slice().sort((a, b) => a - b), med = s[25]; slow = [];
-    if (med > 23.5 && app.scale > 0.46) { app.scale *= med > 40 ? 0.72 : 0.85; size(true); }
+    if (gap > 400 || !app.entered || pace.done) { slow.length = 0; return; }
+    slow.push(gap); if (slow.length < 40) return;
+    const med = slow.slice(8).sort((x, y) => x - y)[16]; slow = [];
+    if (pace.med && med > pace.med * 0.94) { app.scale = pace.was; pace.done = true; size(true); return; }
+    pace.med = 0;
+    if (med > 22.5 && app.scale > 0.46) { pace.med = med; pace.was = app.scale; app.scale = Math.max(0.45, app.scale * M.clamp(Math.sqrt(17 / med), 0.66, 0.9)); size(true); }
   }
   function run(v) { cancelAnimationFrame(raf); if (v) { last = performance.now(); raf = requestAnimationFrame((t) => { last = t; frame(t); }); } }
 
@@ -445,6 +454,9 @@
   $('form.name').addEventListener('submit', (e) => { e.preventDefault(); clearTimeout(typeT); clearTimeout(singT); if (setName(who.value)) singName(); who.blur(); });
   $('form.name').addEventListener('live', () => { if (!name.sung) { name.sung = true; singT = setTimeout(singName, 1300); } });
 
+  // keep the field above an on-screen keyboard
+  if (W.visualViewport) W.visualViewport.addEventListener('resize', () => { const v = W.visualViewport, k = Math.max(0, W.innerHeight - v.height - v.offsetTop); D.documentElement.style.setProperty('--kb', (v.scale > 1.05 || k < 120 ? 0 : k) + 'px'); });
+
   /* sound switch, endings */
   const snd = $('#snd');
   async function sound(v) {
@@ -452,7 +464,10 @@
     try { if (v) { await app.sound.start(); if (name.s) app.sound.setMode(name.s.maqam); } else app.sound.enable(false); } catch (e) { snd.setAttribute('aria-pressed', 'false'); }
   }
   snd.addEventListener('click', () => sound(snd.getAttribute('aria-pressed') !== 'true'));
-  $('#again').addEventListener('click', () => { goTo(5.45, true); setTimeout(() => { who.focus({ preventScroll: true }); who.select(); }, calm.matches ? 80 : 1500); });
+  $('#again').addEventListener('click', () => {
+    const f = $('form.name'), go = () => { who.focus({ preventScroll: true }); who.select(); };
+    goTo(5.45, true); f.addEventListener('live', () => setTimeout(go, 80), { once: true });
+  });
   $('#replay').addEventListener('click', () => goTo(0, false));
   // Tabbing into something that belongs to another hour brings that hour with it.
   D.addEventListener('focusin', (e) => { const b = e.target.closest && e.target.closest('.beat'); if (b && !b.classList.contains('live')) goTo((+b.dataset.a + Math.min(+b.dataset.b, 8)) / 2, false); });
@@ -462,11 +477,12 @@
     if (!app.ready) return;
     save.disabled = true; const t = save.textContent; save.textContent = 'تُنقش الآن…'; await wait(40);
     try {
-      const blob = await AZ.poster({ desert, post, ros, name: app.name, shamsa: name.s, tier: q.tier });
-      size(true);
+      run(false);
+      const blob = await AZ.poster({ desert, post, ros, dawn, name: app.name, shamsa: name.s });
+      name.heap = true; size(true); run(true);
       if (file) URL.revokeObjectURL(file.url); file = { blob, url: URL.createObjectURL(blob), name: 'azif.jpg' };
       shot.src = file.url; shot.alt = 'شمسة ' + app.name + ' منقوشةً في الرمل عند الفجر'; note.textContent = ''; card.showModal();
-    } catch (e) { console.error(e); }
+    } catch (e) { console.error(e); size(true); run(true); }
     save.disabled = false; save.textContent = t;
   });
   $('#dl').addEventListener('click', async () => {
@@ -487,11 +503,13 @@
     else if (touch) t = /apple|adreno[^\d]*[78]\d\d|mali-g(7[1-9]|[67]\d\d)|xclipse|immortalis/i.test(n) ? 1 : 0;
     else t = /nvidia|geforce|rtx|radeon (rx|pro)|apple|arc/i.test(n) ? 2 : 1;
     if (Q.has('q')) t = +Q.get('q');
-    return { tier: Math.max(t, 0), samples: t > 0 ? 4 : t === 0 ? 2 : 0, budget: [0.32e6, 0.62e6, touch ? 1.15e6 : 1.7e6, 2.9e6][t + 1] };
+    return { tier: Math.max(t, 0), samples: t > 0 ? 4 : t === 0 ? 2 : 0, budget: [0.32e6, 0.62e6, touch ? 1.0e6 : 1.7e6, 2.9e6][t + 1] };
   }
+  const behind = ['#hud', '#hours', '#main', '#about'].map((s) => $(s)), shut = (v) => behind.forEach((e) => (e.inert = v)); // nothing behind the gate takes focus
+  shut(true);
   const load = $('#load'), bar = $('#load i'), prog = (v) => bar.style.setProperty('--p', (v * 100).toFixed(0) + '%');
 
-  function flat() { D.documentElement.classList.add('flat'); B.classList.remove('shut'); $('#gate').remove(); $$('.nm').forEach((e) => (e.textContent = 'شمسة اسمك')); }
+  function flat() { D.documentElement.classList.add('flat'); B.classList.remove('shut'); shut(false); $('#gate').remove(); $$('.nm').forEach((e) => (e.textContent = 'شمسة اسمك')); $('#main h1').className = 'plain'; $('#main h1').insertAdjacentHTML('afterend', '<p class="plain">هذه نسخة الكلام وحده. المشهد يحتاج متصفّحًا يدعم WebGL2.</p>'); }
 
   async function boot() {
     $('#gate').classList.add('dark');
@@ -528,7 +546,7 @@
     if (withSound) sound(true); else sound(false);
     $$('#gate button').forEach((b) => (b.disabled = true));
     await ready();
-    $('#gate').classList.add('open'); B.classList.remove('shut'); app.C = 0; W.scrollTo(0, 0);
+    $('#gate').classList.add('open'); B.classList.remove('shut'); shut(false); app.C = 0; W.scrollTo(0, 0);
     await wait(calm.matches ? 50 : 900); measure(); app.entered = true;
   }
   $('#go').addEventListener('click', () => enter(true));

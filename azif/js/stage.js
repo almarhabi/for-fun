@@ -21,17 +21,17 @@
 
   /* First light to full sun. sel is the sun's elevation in degrees. */
   AZ.envDawn = function (sel, saz) {
-    const k = M.smooth(-3.5, 7, sel), keyI = M.smooth(-0.9, 2.4, sel), pre = 1 - M.smooth(-5, 0.5, sel);
+    const k = M.smooth(-2, 7, sel), keyI = M.smooth(-0.9, 2.4, sel), pre = 1 - M.smooth(-1.6, 1.7, sel); // pre: the blue hour, light without shadows
     return {
       moonDir: [0, -1, 0], sunDir: M.dir(saz, sel), keyDir: M.dir(saz - 21, Math.max(sel, -1) + 4.2), sunI: [9, 9, 9], moonI: [0, 0, 0],
-      glowA: lerp([0.002, 0.004, 0.010], [0.012, 0.022, 0.050], pre), glowB: lerp([0.004, 0.006, 0.012], [0.050, 0.058, 0.095], pre), dustM: 0.010,
-      key: M.add(M.mul(M.mix3([1.0, 0.36, 0.13], [1.0, 0.62, 0.36], M.smooth(0, 7, sel)), keyI * M.mix(2.6, 5.0, M.smooth(1, 7, sel))), M.mul([0.62, 0.56, 0.66], pre)),
-      ambS: M.mix3([0.085, 0.115, 0.205], [0.20, 0.27, 0.42], k), ambG: M.mix3([0.050, 0.045, 0.060], [0.16, 0.10, 0.075], k),
-      glow: M.mix3([0.20, 0.13, 0.13], [0.52, 0.26, 0.14], M.smooth(-4, 3, sel)), glowD: M.dir(saz, 12),
+      glowA: lerp([0.002, 0.004, 0.010], [0.014, 0.028, 0.066], pre), glowB: lerp([0.004, 0.006, 0.012], [0.060, 0.070, 0.120], pre), dustM: 0.010,
+      key: M.add(M.mul(M.mix3([1.0, 0.36, 0.13], [1.0, 0.62, 0.36], M.smooth(0, 7, sel)), keyI * M.mix(2.6, 5.0, M.smooth(1, 7, sel))), M.mul([0.34, 0.30, 0.42], pre)),
+      ambS: M.add(M.mix3([0.095, 0.125, 0.215], [0.20, 0.27, 0.42], k), M.mul([-0.012, 0.175, 0.560], pre)), ambG: M.mix3([0.024, 0.050, 0.120], [0.16, 0.10, 0.075], k),
+      glow: M.add(M.mix3([0.24, 0.15, 0.13], [0.52, 0.26, 0.14], M.smooth(-2, 3, sel)), M.mul([1.12, 0.60, 0.55], pre)), glowD: M.dir(saz - 14 * pre, 12 - 4 * pre),
       alb: [0.66, 0.385, 0.215], alb2: [0.60, 0.30, 0.15], wind: [0.8, 0.6],
-      fogD: 0.0022, fogH: 40, fogGain: 1, ripple: 0.8, glitter: 2.5, dust: 0.25, desat: M.mix(0.35, 0, M.smooth(-4, 1, sel)), shadowSoft: 0.0016,
+      fogD: 0.0022, fogH: 40, fogGain: 1, ripple: 0.8, glitter: 2.5, dust: 0.25, desat: 0.52 * pre, shadowSoft: 0.0016,
       moonSize: 0, moonC: [0, 0, 0], sunC: M.mul(M.mix3([1, 0.38, 0.12], [1, 0.72, 0.42], k), sel > -1 ? 60 : 0), milky: 0, stars: M.mix(2.5, 0, M.smooth(-6, -1, sel)),
-      cloud: 0.8, cloudLit: M.mul([1.0, 0.42, 0.24], M.mix(0.12, 0.55, k)), cloudAmb: [0.05, 0.06, 0.10], plume: 0.35, motes: 0.3, lst: 12.6, facing: 115, heap: M.mix(0.42, 1.5, pre),
+      cloud: 0.8, cloudLit: M.mul([1.0, 0.42, 0.24], M.mix(0.12, 0.55, k)), cloudAmb: [0.05, 0.06, 0.10], plume: 0.35, motes: 0.3, lst: 12.6, facing: 115, heap: M.mix(0.42, 1.3, pre),
     };
   };
 

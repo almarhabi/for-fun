@@ -188,7 +188,7 @@ void main(){
   vec2 rs=textureLod(uRip,(q.yx+q*.18)*.060+.13,4.2).xy-.5;float dune=texture(uNoise,q*.021+.2).b;
   vec2 pc=q-vec2(.4,-.9);float pool=exp(-dot(pc,pc)*.075);
   vec3 col=uBg*(.62+.55*dune+dot(rs,vec2(-.8,-1.))*1.0)*(.10+1.35*pool);
-  float ss=shape((q+uL.xz/uL.y*1.55)*.96);col*=mix(.16,1.,smoothstep(.70,1.5,ss));
+  float ss=shape((q+uL.xz/uL.y*1.55)*.96);col*=mix(.46,1.,smoothstep(.30,2.3,ss));
   col=rd.y>-.01?uBg*.2:col;
   float t0=-ro.y/rd.y,t1=(-TH-ro.y)/rd.y;vec3 p=ro+rd*t0,p1=ro+rd*t1;
   float s=shape(p.xz),aa=fwidth(s)*1.2,s1=shape(p1.xz);
