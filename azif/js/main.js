@@ -508,9 +508,10 @@
   const snd = $('#snd');
   async function sound(v) {
     snd.setAttribute('aria-pressed', String(v)); $('span', snd).textContent = v ? 'الصوت' : 'الصوت مطفأ';
-    try { if (v) { await app.sound.start(); if (name.s) app.sound.setMode(name.s.maqam); } else app.sound.enable(false); } catch (e) { snd.setAttribute('aria-pressed', 'false'); }
+    try { if (v) { await app.sound.start(); if (name.s) app.sound.setMode(name.s.maqam); } else app.sound.enable(false); } catch (e) { console.error(e); app.sound.enable(false); snd.setAttribute('aria-pressed', 'false'); $('span', snd).textContent = 'الصوت مطفأ'; }
   }
   snd.addEventListener('click', () => sound(snd.getAttribute('aria-pressed') !== 'true'));
+  for (const t of ['pointerup', 'touchend', 'keydown']) W.addEventListener(t, () => app.sound.wake(), { passive: true, capture: true });
   $('#again').addEventListener('click', () => {
     const f = $('form.name'), go = () => { who.focus({ preventScroll: true }); who.select(); };
     goTo(5.45, true); f.addEventListener('live', () => setTimeout(go, 80), { once: true });

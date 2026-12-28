@@ -137,10 +137,10 @@
       this.on = false; this.ready = false; this.cache = {}; this.raw = null;
       this.st = {}; this.wave = new Float32Array(1024);
     }
-    // Heavy lifting before the visitor presses anything, in slices.
-    async prepare(sr) {
-      if (this.raw) return this.raw;
-      this.sr = sr = sr || 44100;
+    // Heavy lifting before the visitor presses anything, in slices. Asked twice, done once.
+    prepare(sr) { return (this.job = this.job || this.cook(sr || 44100)); }
+    async cook(sr) {
+      this.sr = sr;
       const R = {}, tick = () => new Promise((r) => setTimeout(r, 0)), J = [
         ['nL', () => make.noise(sr, 9, 11, false)], ['nR', () => make.noise(sr, 9.7, 29, false)], ['bL', () => make.noise(sr, 11, 41, true)], ['bR', () => make.noise(sr, 10.3, 67, true)],
         ['irL', () => make.room(sr, 3.6, 71)], ['irR', () => make.room(sr, 3.6, 97)],
@@ -156,7 +156,8 @@
       return b;
     }
     async start(ctx) {
-      if (this.ctx) { this.enable(true); return; }
+      this.on = true;
+      if (this.ctx) { this.wake(); this.enable(true); return; }
       if (!ctx) {
         try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { /* older browsers */ }
         const C = window.AudioContext || window.webkitAudioContext;
@@ -164,9 +165,9 @@
         if (ctx.resume) ctx.resume(); // inside the click
       }
       this.ctx = ctx;
-      await this.prepare(this.raw ? this.sr : ctx.sampleRate);
+      await this.prepare(ctx.sampleRate);
       this.build();
-      this.enable(true);
+      this.enable(this.on); // it may have been switched off again while it was being made
     }
     gain(v, to) { const g = this.ctx.createGain(); g.gain.value = v; if (to) g.connect(to); return g; }
     filt(type, f, q, to, g) { const b = this.ctx.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; if (g != null) b.gain.value = g; if (to) b.connect(to); return b; }
@@ -182,7 +183,10 @@
       N.master.connect(this.filt('highpass', 34, 0.7, lim)); lim.connect(trim); trim.connect(c.destination);
       N.scope = c.createAnalyser(); N.scope.fftSize = 2048; N.scope.smoothingTimeConstant = 0.7; trim.connect(N.scope);
       // valley
-      N.wet = c.createConvolver(); N.wet.normalize = true; N.wet.buffer = this.buf(R.irL, R.irR);
+      // A convolver accepts nothing but the device's own sample rate; the rest is resampled as it plays.
+      const ir = c.sampleRate === this.sr ? [R.irL, R.irR] : [71, 97].map((s) => make.room(c.sampleRate, 3.6, s)), irB = c.createBuffer(2, ir[0].length, c.sampleRate);
+      ir.forEach((d, i) => irB.copyToChannel(d, i));
+      N.wet = c.createConvolver(); N.wet.normalize = true; N.wet.buffer = irB;
       N.wet.connect(this.filt('highpass', 90, 0.6, this.gain(0.9, N.master)));
       const wet = N.wet, out = N.master;
 
@@ -241,6 +245,8 @@
       this.n.master.gain.cancelScheduledValues(t);
       this.n.master.gain.setTargetAtTime(v ? 1 : 0, t, v ? 0.5 : 0.12);
     }
+    // A call, an assistant or another app can take the sound away; the next touch brings it back.
+    wake() { const c = this.ctx; if (this.on && c && c.state !== 'running' && c.state !== 'closed') c.resume().catch(() => {}); }
     suspend(v) { if (this.ctx && this.ctx.state !== 'closed') (v ? this.ctx.suspend() : this.ctx.resume()).catch(() => {}); }
 
     /* One call per frame with the state of the story. */

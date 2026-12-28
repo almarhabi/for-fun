@@ -28,17 +28,22 @@
     cv.width = W; cv.height = H;
     const c = cv.getContext('2d', { willReadFrequently: true });
     c.direction = 'rtl'; c.textAlign = 'left'; c.textBaseline = 'alphabetic';
-    let size = 200;
-    c.font = `${o.weight} ${size}px ${o.font}, serif`;
-    let m = c.measureText(word);
-    const bw = m.actualBoundingBoxLeft + m.actualBoundingBoxRight, bh = m.actualBoundingBoxAscent + m.actualBoundingBoxDescent;
-    size *= Math.min((W * o.fill) / bw, (H * o.fill) / bh);
-    c.font = `${o.weight} ${size}px ${o.font}, serif`;
-    m = c.measureText(word);
-    const x = W / 2 + (m.actualBoundingBoxLeft - m.actualBoundingBoxRight) / 2, y = H / 2 + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2;
-    c.fillStyle = '#fff';
-    c.fillText(word, x, y);
-    const px = c.getImageData(0, 0, W, H).data, N = W * H;
+    const face = (s) => `${o.weight} ${s}px ${o.font}, serif`, N = W * H;
+    c.font = face(200); c.fillStyle = '#fff';
+    const m = c.measureText(word), L = m.actualBoundingBoxLeft, R = m.actualBoundingBoxRight, A = m.actualBoundingBoxAscent, B = m.actualBoundingBoxDescent;
+    let k = Math.min((W * o.fill) / (L + R), (H * o.fill) / (A + B)), size = 200 * k, x = W / 2 + ((L - R) / 2) * k, y = H / 2 + ((A - B) / 2) * k, px, ink;
+    // Browsers do not agree about the box of a joined script, so the ink itself has the last word.
+    for (let n = 0; n < 6; n++) {
+      c.clearRect(0, 0, W, H); c.font = face(size); c.fillText(word, x, y);
+      px = c.getImageData(0, 0, W, H).data;
+      let x0 = W, x1 = 0, y0 = H, y1 = 0;
+      for (let i = 0; i < N; i++) if (px[i * 4 + 3] > 127) { const u = i % W, v = (i / W) | 0; if (u < x0) x0 = u; if (u >= x1) x1 = u + 1; if (v < y0) y0 = v; if (v >= y1) y1 = v + 1; }
+      ink = [Math.max(1, x1 - x0), Math.max(1, y1 - y0)];
+      const cut = x0 < 1 || y0 < 1 || x1 >= W || y1 >= H, mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
+      k = cut ? 0.7 : Math.min((W * o.fill) / ink[0], (H * o.fill) / ink[1]);
+      if (x1 <= x0 || (!cut && Math.abs(k - 1) < 0.015 && Math.hypot(mx - W / 2, my - H / 2) < 2.5)) break;
+      size *= k; x = W / 2 + (x - mx) * k; y = H / 2 + (y - my) * k;
+    }
     const inside = new Uint8Array(N), out = new Float64Array(N), inn = new Float64Array(N);
     for (let i = 0; i < N; i++) {
       const a = px[i * 4 + 3] / 255;
@@ -52,8 +57,7 @@
       // R: near distance, fine; G: far distance, coarse. No writing order needed.
       const d = new Uint8Array(N * 4), q = (v) => Math.max(0, Math.min(255, Math.round((v * 0.5 + 0.5) * 255)));
       for (let i = 0; i < N; i++) { const sd = inside[i] ? inn[i] : -out[i]; d[i * 4] = q(sd / o.spread); d[i * 4 + 1] = q(sd / (o.spread * 8)); d[i * 4 + 3] = 255; }
-      const k = size / 200;
-      return { w: W, h: H, data: d, aspect: W / H, ink: [bw * k, bh * k] };
+      return { w: W, h: H, data: d, aspect: W / H, ink };
     }
 
     // Connected pieces, then a flood from where the pen would land: right first, dots after bodies.
