@@ -13,6 +13,7 @@
   const host = W.claude && typeof W.claude.use === 'function' ? (k) => W.claude.use(k).catch(() => null) : () => Promise.resolve(null);
   let back = 0; // the hour to return to after a reload that the visitor did not ask for: a new version, or the microphone being allowed
   { const [c, t] = (store.get('azif.back') || '').split(' ').map(Number); if (Date.now() - t < 180000) back = c || 0; store.set('azif.back', ''); }
+  const remember = () => store.set('azif.back', app.C.toFixed(3) + ' ' + Date.now());
   try {
     const hot = (W.claude && W.claude.hot) || {};
     if (hot.ready) hot.ready((d) => { if (d && d.c > 0.3 && !app.entered) back = +d.c; });
@@ -410,11 +411,11 @@
   });
 
   /* the visitor's own voice, lifted by octaves until the plate can answer */
-  const mic = $('#mic');
-  function micOff() { if (!tone.mic) return; clearInterval(tone.mic.id); tone.mic.stream.getTracks().forEach((t) => t.stop()); if (tone.mic.own) tone.mic.ctx.close(); tone.mic = null; mic.setAttribute('aria-pressed', 'false'); mic.textContent = 'أو غنِّ لها'; }
+  const mic = $('#mic'), audioMode = (t) => { try { if (navigator.audioSession) navigator.audioSession.type = t; } catch (e) { /* older browsers */ } }; // an iPhone set to playback refuses to listen
+  function micOff() { if (!tone.mic) return; clearInterval(tone.mic.id); tone.mic.stream.getTracks().forEach((t) => t.stop()); if (tone.mic.own) tone.mic.ctx.close(); tone.mic = null; audioMode('playback'); mic.setAttribute('aria-pressed', 'false'); mic.textContent = 'أو غنِّ لها'; }
   mic.addEventListener('click', async () => {
     if (tone.mic) { micOff(); return; }
-    mic.textContent = 'نطلب إذن الميكروفون…'; store.set('azif.back', app.C.toFixed(3) + ' ' + Date.now());
+    mic.textContent = 'نطلب إذن الميكروفون…'; remember(); audioMode('play-and-record');
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: false, autoGainControl: true } });
       store.set('azif.back', '');
@@ -422,7 +423,7 @@
       an.fftSize = 2048; ctx.createMediaStreamSource(stream).connect(an);
       const id = setInterval(() => { an.getFloatTimeDomainData(x); let f = pitch(x, ctx.sampleRate); if (!f) return; while (f < 330) f *= 2; while (f > 2100) f /= 2; tone.goal = f; tone.mine = true; }, 45);
       tone.mic = { stream, ctx, own, id }; mic.setAttribute('aria-pressed', 'true'); mic.textContent = 'نسمعك. أطِل النغمة. (إيقاف)';
-    } catch (e) { mic.textContent = 'تعذّر الوصول إلى الميكروفون'; setTimeout(() => { if (!tone.mic) mic.textContent = 'أو غنِّ لها'; }, 3200); }
+    } catch (e) { audioMode('playback'); mic.textContent = 'تعذّر الوصول إلى الميكروفون'; setTimeout(() => { if (!tone.mic) mic.textContent = 'أو غنِّ لها'; }, 3200); }
   });
   host('permissions').then(async (p) => { if (p && p.state && (await p.state('microphone')) === 'unavailable') mic.hidden = true; }).catch(() => {});
   // McLeod's normalised difference, first strong peak
@@ -547,7 +548,7 @@
     if (!gl) { flat(); return; }
     q = tierOf(gl); app.q = q;
     cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); run(false); });
-    cv.addEventListener('webglcontextrestored', () => W.location.reload());
+    cv.addEventListener('webglcontextrestored', () => { if (app.entered) remember(); W.location.reload(); });
     prog(0.06); await wait(30);
     desert = app.desert = new AZ.Desert(q); post = app.post = new AZ.Post(q); await wait(0);
     ros = app.ros = new AZ.Rosette(q); plate = app.plate = new AZ.Plate(q); await wait(0);
