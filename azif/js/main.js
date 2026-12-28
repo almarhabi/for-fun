@@ -9,6 +9,15 @@
   const DEFAULT = 'عزيف';
   const app = (AZ.app = { C: 0, goal: 0, time: 0, entered: false, ready: false, scale: 1, name: DEFAULT, sound: new AZ.Sound() });
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  // The page may live inside claude.ai, which saves files and lends the microphone on its own terms.
+  const host = W.claude && typeof W.claude.use === 'function' ? (k) => W.claude.use(k).catch(() => null) : () => Promise.resolve(null);
+  let back = 0; // the hour to return to after a reload that the visitor did not ask for: a new version, or the microphone being allowed
+  { const [c, t] = (store.get('azif.back') || '').split(' ').map(Number); if (Date.now() - t < 180000) back = c || 0; store.set('azif.back', ''); }
+  try {
+    const hot = (W.claude && W.claude.hot) || {};
+    if (hot.ready) hot.ready((d) => { if (d && d.c > 0.3 && !app.entered) back = +d.c; });
+    if (hot.snapshot) hot.snapshot(() => ({ c: app.entered ? app.goal : back }));
+  } catch (e) { /* only a convenience */ }
 
   /* ------------------------------------------------------ the page as a clock */
   const CH = $$('.ch'), N = CH.length, tops = [], highs = [];
@@ -71,7 +80,7 @@
       { c: 0, pos: [10, 7, 32], at: [-9, 11.5, -50], fov: 35 }, { c: 0.55, pos: [9.4, 7.1, 30.4], at: [-9, 11.7, -50], fov: 35 },
       { c: 1.02, pos: [20, 23, 52], at: [-20, 41, -90], fov: 40 }, { c: 1.34, pos: [23, 26, 54], at: [-24, 43, -90], fov: 40 },
       { c: 1.60, pos: [30, 48, 62], at: [-36, 10, -130], fov: 42 }, { c: 1.92, pos: [22, 50, 54], at: [-38, 8, -130], fov: 42 },
-      { c: 2.12, pos: [-4.6, 8.7, 5.5], at: [-9.2, 11.2, -50], fov: 36 }, { c: 2.72, pos: [-6.6, 8.4, 2.6], at: [-9.6, 11.2, -50], fov: 36 },
+      { c: 2.12, pos: [-4.6, 8.7, 5.5], at: [-9.2, 14.8, -50], fov: 36 }, { c: 2.72, pos: [-6.6, 8.4, 2.6], at: [-9.6, 14.8, -50], fov: 36 },
       { c: 2.92, pos: [-7, 7, -22], at: [-6.5, 6.6, -46], fov: 35 }, { c: 3.08, pos: [-7, 5.6, -37], at: [-6.4, 4.6, -46], fov: 32 },
     ]);
     rig.grains = new AZ.Rig(tall ? [
@@ -81,8 +90,9 @@
     ]);
     // The plate shares the screen with words: beside them when there is width, above them when there is not.
     const fov = tall ? 44 : 34, tn = Math.tan((fov * Math.PI) / 360), Dt = Math.max(1.16 / tn, 1.16 / (tn * asp)), px = view.h || 720, side = asp >= 1.45, low = px < 520;
+    const inset = Math.max(0, parseFloat(getComputedStyle($('#hud')).paddingTop) - 18 || 0);
     const key = (c, el, o) => { // o: ui = pixels taken by text below, hw/hh = largest half width and height on screen
-      const e = (el * Math.PI) / 180, top = tall ? 84 : low ? 10 : 46, free = Math.max(0.14, (px - (o.ui || 0) - top) / px), hh = o.ui ? free * 0.95 : o.hh || 0.84;
+      const e = (el * Math.PI) / 180, top = (tall ? 84 : low ? 10 : 46) + inset, free = Math.max(0.14, (px - (o.ui || 0) - top) / px), hh = o.ui ? free * 0.95 : o.hh || 0.84;
       return { c, pos: [el, Math.max(1 / (tn * asp * o.hw) + 0.8 * Math.cos(e), (Math.sin(e) * 1.05) / (tn * hh)) * (o.k || 1), 0], at: [0, 0, 0], fov, sx: o.sx || 0, sh: o.ui ? 1 - (2 * top) / px - free : 0 };
     };
     const talk = side ? { hw: 0.5, sx: -0.28 } : { hw: 0.86, ui: room('#buhra .say', tall ? 250 : 220) }, play = { hw: tall ? 0.9 : 0.66, ui: room('#buhra .do', tall ? 326 : low ? 156 : 236) }, sign = side ? { hw: 0.5, sx: -0.27, hh: 0.88 } : { hw: 0.9, ui: view.sign };
@@ -404,15 +414,17 @@
   function micOff() { if (!tone.mic) return; clearInterval(tone.mic.id); tone.mic.stream.getTracks().forEach((t) => t.stop()); if (tone.mic.own) tone.mic.ctx.close(); tone.mic = null; mic.setAttribute('aria-pressed', 'false'); mic.textContent = 'أو غنِّ لها'; }
   mic.addEventListener('click', async () => {
     if (tone.mic) { micOff(); return; }
-    mic.textContent = 'نطلب إذن الميكروفون…';
+    mic.textContent = 'نطلب إذن الميكروفون…'; store.set('azif.back', app.C.toFixed(3) + ' ' + Date.now());
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: false, autoGainControl: true } });
+      store.set('azif.back', '');
       const own = !app.sound.ctx, ctx = app.sound.ctx || new (W.AudioContext || W.webkitAudioContext)(), an = ctx.createAnalyser(), x = new Float32Array(2048);
       an.fftSize = 2048; ctx.createMediaStreamSource(stream).connect(an);
       const id = setInterval(() => { an.getFloatTimeDomainData(x); let f = pitch(x, ctx.sampleRate); if (!f) return; while (f < 330) f *= 2; while (f > 2100) f /= 2; tone.goal = f; tone.mine = true; }, 45);
       tone.mic = { stream, ctx, own, id }; mic.setAttribute('aria-pressed', 'true'); mic.textContent = 'نسمعك. أطِل النغمة. (إيقاف)';
     } catch (e) { mic.textContent = 'تعذّر الوصول إلى الميكروفون'; setTimeout(() => { if (!tone.mic) mic.textContent = 'أو غنِّ لها'; }, 3200); }
   });
+  host('permissions').then(async (p) => { if (p && p.state && (await p.state('microphone')) === 'unavailable') mic.hidden = true; }).catch(() => {});
   // McLeod's normalised difference, first strong peak
   function pitch(x, sr) {
     const n = 1024, lo = Math.floor(sr / 900), hi = Math.min(1000, Math.ceil(sr / 75)), r = new Float32Array(hi + 2);
@@ -485,7 +497,7 @@
   // Tabbing into something that belongs to another hour brings that hour with it.
   D.addEventListener('focusin', (e) => { const b = e.target.closest && e.target.closest('.beat'); if (b && !b.classList.contains('live')) goTo((+b.dataset.a + Math.min(+b.dataset.b, 8)) / 2, false); });
 
-  const card = $('#card'), shot = $('#shot'), note = $('#note'), save = $('#save'); let file = null, dls;
+  const card = $('#card'), shot = $('#shot'), note = $('#note'), save = $('#save'), files = host('downloads'); let file = null, dls = null; files.then((d) => (dls = d));
   save.addEventListener('click', async () => {
     if (!app.ready) return;
     save.disabled = true; const t = save.textContent; save.textContent = 'تُنقش الآن…'; await wait(40);
@@ -500,11 +512,16 @@
   });
   $('#dl').addEventListener('click', async () => {
     if (!file) return;
+    note.textContent = '';
     try {
-      if (dls === undefined) dls = W.claude && W.claude.use ? await W.claude.use('downloads') : null;
-      if (dls) { await dls.save({ filename: file.name, data: file.blob }); note.textContent = 'حُفظت.'; return; }
-    } catch (e) { /* fall through to a plain link */ }
-    const a = D.createElement('a'); a.href = file.url; a.download = file.name; a.click(); note.textContent = 'إن لم يبدأ التنزيل، اضغط على الصورة مطوّلًا لحفظها.';
+      const d = dls || (await Promise.race([files, wait(2500)]));
+      if (d) { await d.save({ filename: file.name, data: file.blob }); note.textContent = 'حُفظت.'; return; }
+    } catch (e) {
+      if (e && e.code === 'declined') return;
+      if (e && e.code === 'rate_limited') { note.textContent = 'انتظر لحظة ثم أعد المحاولة.'; return; }
+    }
+    const a = D.createElement('a'); a.href = file.url; a.download = file.name; a.click();
+    note.textContent = W.matchMedia('(pointer: coarse)').matches ? 'إن لم يبدأ التنزيل، اضغط على الصورة مطوّلًا لحفظها.' : 'إن لم يبدأ التنزيل، اضغط على الصورة بالزر الأيمن لحفظها.';
   });
   $('#shut').addEventListener('click', () => card.close());
 
@@ -560,6 +577,7 @@
     $$('#gate button').forEach((b) => (b.disabled = true));
     await ready();
     $('#gate').classList.add('open'); B.classList.remove('shut'); shut(false); app.C = 0; W.scrollTo(0, 0);
+    if (back > 0.3) { measure(); goTo(back, false); app.C = readC(); }
     await wait(calm.matches ? 50 : 900); measure(); app.entered = true;
   }
   $('#go').addEventListener('click', () => enter(true));
