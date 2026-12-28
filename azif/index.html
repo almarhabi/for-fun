@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>عزيف</title>
+<meta name="claude:search" content="عزيف: ليلة تفاعلية كاملة مع صوت الرمال في الربع الخالي، من الغسق إلى طلوع الشمس. كثيب تلمسه فينهار ويعزف، وحبّات رمل تتّفق فيصير ضجيجها نغمة، وصفيحة نحاس يرسم عليها الرمل شكل الصوت، ثم شمسة تُبنى من اسمك بحساب الجُمّل وتُنقش في الصحراء عند الفجر. كل الصورة والصوت مولّدان لحظيًا داخل المتصفّح.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="ليلة مع صوت الرمال: كثيب يعزف تحت يدك، وشمسة من اسمك تُنقش في الصحراء عند الفجر.">
+<meta name="theme-color" content="#05070d">
+<meta name="color-scheme" content="dark">
+<link rel="preload" href="fonts/aref-ruqaa-700.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/plex-arabic-300.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/azif.css">
+</head>
+<body class="shut">
+
+<canvas id="scene" aria-hidden="true"></canvas>
+<div id="touch" aria-hidden="true"></div>
+<p id="star" aria-hidden="true">سُهيل</p>
+
+<header id="hud">
+  <p id="hour" aria-live="polite"><b></b><span></span></p>
+  <button id="snd" type="button" aria-pressed="false"><span>الصوت</span><svg viewBox="0 0 28 28" width="26" height="26" aria-hidden="true"><path d="M4 14h20"/></svg></button>
+</header>
+
+<nav id="hours" aria-label="ساعات الليل"><ol></ol></nav>
+
+<main id="main">
+  <h1 class="sr">عزيف: ليلة مع صوت الرمال</h1>
+
+  <section class="ch" id="ghasaq" data-h="150" data-name="الغسق" data-nth="الثانية">
+    <div class="beat quote low" data-a="-1" data-b=".62" data-when="written">
+      <p class="q">العزيف: «صوتٌ في الرمل لا يُدرى ما هو».</p>
+      <p class="src">لسان العرب، مادة «عزف»</p>
+    </div>
+    <p class="beat hint" data-a="-1" data-b=".16" data-when="written" aria-hidden="true"><i></i>انزل مع الليل</p>
+  </section>
+
+  <section class="ch" id="atama" data-h="340" data-name="العتمة" data-nth="الثالثة">
+    <div class="beat quote mid" data-a="1.0" data-b="1.36">
+      <p class="q">«والعرب تجعل العزيف أصواتَ الجنّ»</p>
+      <p class="src">لسان العرب</p>
+    </div>
+    <div class="beat places" data-a="1.42" data-b="1.94">
+      <p class="say">وسمَّوا به الأماكن.</p>
+      <ul>
+        <li><button type="button" data-voice="drum" data-at="-62,-70,-.5"><b>جبل الطبول</b><span>قرب بدر</span></button></li>
+        <li><button type="button" data-voice="bell" data-at="34,-128,.45"><b>جبل الناقوس</b><span>الطور، سيناء</span></button></li>
+        <li><button type="button" data-voice="moan" data-at="-120,-190,-.15"><b>قوز الحنّان</b><span>شمال الحجاز</span></button></li>
+        <li><button type="button" data-voice="song" data-at="6,-62,0"><b>أبرق العزّاف</b><span>رمال بني سعد</span></button></li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="ch" id="fahma" data-h="340" data-name="الفحمة" data-nth="الخامسة">
+    <div class="beat say start" data-a="2.04" data-b="2.22">
+      <p>شتاء ١٩٣٢، عند بئرٍ في الربع الخالي. دوّى وادي الرمال فجأةً بصوتٍ كمحرّك طائرة.</p>
+      <p>قال رفاق الرحّالة فيلبي: الجنّ.</p>
+    </div>
+    <div class="beat say start" data-a="2.24" data-b="2.42">
+      <p>ثم رأى أن أحدهم صعد المنحدر، فانزلق الرمل تحت قدميه.</p>
+      <p>فصعد وأعاد الصوت بنفسه.</p>
+    </div>
+    <div class="beat do low" data-a="2.45" data-b="2.74">
+      <p class="ask">جرّبها أنت: <span class="fine">مرّر المؤشّر على المنحدر.</span><span class="coarse">اسحب إصبعك على المنحدر يمينًا ويسارًا.</span></p>
+      <div class="meter"><canvas id="scope" width="640" height="120" aria-hidden="true"></canvas><output id="hz">ساكن</output></div>
+    </div>
+    <div class="beat quote mid" data-a="2.76" data-b="2.93">
+      <p class="q">«وقيل: هو وقوع بعضه على بعض»</p>
+      <p class="src">كُتبت قبل سبعة قرون، وهي أقرب ما قيل إلى الصواب.</p>
+    </div>
+  </section>
+
+  <section class="ch" id="zulfa" data-h="280" data-name="الزُّلفة" data-nth="السابعة">
+    <div class="beat say top" data-a="3.10" data-b="3.30">
+      <p>هذا هو الرمل نفسه، مكبَّرًا مئات المرّات.</p>
+      <p>كل حبّة تتحرّك على هواها، فلا تسمع إلا خشخشة.</p>
+    </div>
+    <div class="beat do low" data-a="3.32" data-b="3.60">
+      <button id="hold" type="button"><svg viewBox="0 0 88 88" aria-hidden="true"><circle cx="44" cy="44" r="40"/><circle class="arc" cx="44" cy="44" r="40" pathLength="100"/></svg><span>اضغط مطوّلًا حتى تتّفق</span></button>
+    </div>
+    <div class="beat say top" data-a="3.62" data-b="3.76">
+      <p>لم يزد عدد التصادمات ولم ينقص. تغيّر التوقيت وحده، فصار الضجيج نغمة.</p>
+    </div>
+    <div class="beat say top" data-a="3.78" data-b="3.92">
+      <p>أمّا كيف تتّفق ملايين الحبّات من تلقاء نفسها، فما زال سؤالًا مفتوحًا.</p>
+      <p>«لا يُدرى ما هو».</p>
+    </div>
+  </section>
+
+  <section class="ch" id="buhra" data-h="280" data-name="البُهرة" data-nth="الثامنة">
+    <div class="beat say start" data-a="4.10" data-b="4.30">
+      <p>وللصوت شكل. ضع رملًا على صفيحة نحاس، واعزف لها.</p>
+      <p>يهرب الرمل من حيث تهتزّ، ويستقرّ حيث تسكن.</p>
+    </div>
+    <div class="beat do low wide" data-a="4.33" data-b="4.90">
+      <p class="ask">غيّر النغمة، أو ضع إصبعك على الصفيحة لتُسكِت نقطةً منها.</p>
+      <div id="ribbon" dir="ltr">
+        <svg viewBox="0 0 1000 120" preserveAspectRatio="none" aria-hidden="true"><path class="area"/><path class="line"/></svg>
+        <i class="needle" aria-hidden="true"><output id="freq"></output></i>
+        <input id="tone" type="range" min="110" max="2120" step="1" value="368" aria-label="النغمة بالهرتز">
+      </div>
+      <button id="mic" class="link" type="button" aria-pressed="false">أو غنِّ لها</button>
+    </div>
+  </section>
+
+  <section class="ch" id="sahar" data-h="260" data-name="السَّحَر" data-nth="التاسعة">
+    <div class="beat say start" data-a="5.05" data-b="5.24">
+      <p>ولاسمك صوتٌ أيضًا.</p>
+      <p>في حساب الجُمّل لكل حرفٍ عدد. نجعل كل عددٍ موجة، ونضع الموجات كلّها على الصفيحة.</p>
+    </div>
+    <form class="beat do low name" data-a="5.27" data-b="5.84" autocomplete="off">
+      <label for="who" class="ask">اكتب اسمك</label>
+      <input id="who" name="who" type="text" maxlength="22" enterkeyhint="done" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <ol id="letters" aria-live="polite"></ol>
+      <p id="sum"></p>
+    </form>
+  </section>
+
+  <section class="ch" id="fajr" data-h="280" data-name="الفجر" data-nth="العاشرة">
+    <div class="beat say high" data-a="6.50" data-b="6.98">
+      <p><b class="nm"></b>، بعرض سبعين مترًا من الرمل.</p>
+      <p class="src">الشمسة: زخرفةٌ مستديرة تُفتتح بها المخطوطات.</p>
+    </div>
+  </section>
+
+  <section class="ch" id="sabah" data-h="430" data-name="الصباح" data-nth="الثانية عشرة">
+    <div class="beat quote high" data-a="7.10" data-b="7.42"><p class="q">والريح لا تُبقي شيئًا.</p></div>
+    <div class="beat do high end" data-a="7.50" data-b="9">
+      <p class="q">لكن الليلة، في مكانٍ ما، كثيبٌ يعزف.</p>
+      <p class="acts"><button id="save" class="pill full" type="button">احفظ شمستك</button><button id="again" class="pill" type="button">اسمٌ آخر</button><button id="replay" class="pill" type="button">أعِد الليلة</button></p>
+    </div>
+  </section>
+</main>
+
+<footer id="about">
+  <h2>كيف صُنع هذا الليل؟</h2>
+  <div class="cols">
+    <p>كل ما رأيته وسمعته حُسِب لحظةً بلحظة داخل متصفّحك. لا صور، ولا فيديو، ولا تسجيلات صوتية، ولا مكتبات جاهزة.</p>
+    <p><b>السماء</b> سماء الربع الخالي: ٣٢٣٢ نجمًا في مواضعها الحقيقية، وبينها سُهيل. أمّا القمر فوُضع حيث يضيء الكثيب.</p>
+    <p><b>المنحدر</b> محاكاةٌ من طبقتين: حبّات تتدحرج فوق رملٍ ساكن، تنحت منه إن زاد ميله على زاوية استقرار الرمل، وتترسّب إن قلّ.</p>
+    <p><b>النغمة</b> ٩٨ هرتز، ضمن المدى المقيس لغناء الكثبان: من ٧٠ إلى ١١٠ هرتز. وفي مشهد الحبّات لا يتغيّر بين الخشخشة والنغمة إلا توقيت التصادمات.</p>
+    <p><b>الصفيحة</b> أنماط اهتزازها محلولةٌ حسابيًا لصفيحة نحاسٍ مربّعة حرّة الأطراف، عرضها ٢٧٫٧ سم وسُمكها ملّيمتر.</p>
+    <p><b>الشمسة</b> مجموع اسمك يحدّد عدد أضلاعها ومقام لحنها، وترتيب كل حرفٍ في أبجد يحدّد طول موجته ودرجة نغمته.</p>
+  </div>
+  <h2>المصادر</h2>
+  <ul class="refs">
+    <li>ابن منظور، <a href="https://www.islamweb.net/ar/library/content/122/5445" target="_blank" rel="noopener">لسان العرب، مادة «عزف»</a>.</li>
+    <li>الثعالبي، <a href="https://ar.wikisource.org/wiki/%D9%81%D9%82%D9%87_%D8%A7%D9%84%D9%84%D8%BA%D8%A9" target="_blank" rel="noopener">فقه اللغة</a>: أسماء ساعات الليل.</li>
+    <li dir="ltr" lang="en">Hunt &amp; Vriend, <a href="https://doi.org/10.1146/annurev-earth-040809-152336" target="_blank" rel="noopener">Booming Sand Dunes</a>, Annu. Rev. Earth Planet. Sci., 2010.</li>
+    <li dir="ltr" lang="en">Dagois-Bohy, Courrech du Pont &amp; Douady, <a href="https://doi.org/10.1029/2012GL052540" target="_blank" rel="noopener">Singing-sand avalanches without dunes</a>, Geophys. Res. Lett., 2012.</li>
+    <li dir="ltr" lang="en"><a href="https://archive.aramcoworld.com/issue/197306/across.the.rub.al-khali.htm" target="_blank" rel="noopener">Across the Rub' al-Khali</a>, Aramco World, 1973 (Philby, 1932).</li>
+    <li>مواضع النجوم من <a href="https://github.com/ofrohn/d3-celestial" target="_blank" rel="noopener">d3-celestial</a>. الخطوط: رقعة عارف، وريم كوفي، وأميري، وبلكس العربي.</li>
+  </ul>
+</footer>
+
+<div id="gate" role="dialog" aria-modal="true" aria-labelledby="gate-t">
+  <div>
+    <p id="gate-t">أطفئ الضوء،<br>وارفع الصوت.</p>
+    <p class="sub">ليلةٌ كاملة في الربع الخالي. الأفضل بسمّاعة.</p>
+    <p class="acts"><button id="go" class="pill full" type="button">ادخل</button><button id="hush" class="pill" type="button">ادخل بلا صوت</button></p>
+    <p id="load" role="status"><i></i><span>يُسوّى الرمل…</span></p>
+  </div>
+</div>
+
+<dialog id="card" aria-label="شمستك">
+  <img alt="" id="shot">
+  <p class="acts"><button id="dl" class="pill full" type="button">نزّل الصورة</button><button id="shut" class="pill" type="button">إغلاق</button></p>
+  <p id="note" role="status"></p>
+</dialog>
+
+<noscript><p style="position:fixed;inset:0;display:grid;place-items:center;background:#05070d;color:#efe9df;z-index:99">يحتاج هذا الموقع إلى تفعيل جافاسكربت.</p></noscript>
+
+<script src="js/gl.js"></script>
+<script src="js/chunks.js"></script>
+<script src="data/stars.js"></script>
+<script src="data/plate.js"></script>
+<script src="js/stage.js"></script>
+<script src="js/desert.js"></script>
+<script src="js/post.js"></script>
+<script src="js/text.js"></script>
+<script src="js/abjad.js"></script>
+<script src="js/rosette.js"></script>
+<script src="js/plate.js"></script>
+<script src="js/grains.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/poster.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

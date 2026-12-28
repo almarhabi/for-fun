@@ -157,13 +157,15 @@ void main(){
   }
   AZ.Post = Post;
 
-  AZ.camera = function (pos, at, fovDeg, w, h, roll) {
+  AZ.camera = function (pos, at, fovDeg, w, h, roll, shift) {
     const f = (fovDeg * Math.PI) / 180, M = AZ.M;
     const fw = M.norm(M.sub(at, pos)), r = roll || 0;
     let up = [0, 1, 0];
     if (Math.abs(fw[1]) > 0.999) up = [0, 0, -1];
     if (r) { const rt = M.norm(M.cross(fw, up)); up = M.add(M.mul(M.cross(rt, fw), Math.cos(r)), M.mul(rt, Math.sin(r))); }
-    const view = M.lookAt(pos, at, up), proj = M.perspective(f, w / h, 0.08, 6000), vp = M.mul4(proj, view);
+    const view = M.lookAt(pos, at, up), proj = M.perspective(f, w / h, 0.08, 6000);
+    if (shift) { proj[8] = -shift[0]; proj[9] = -shift[1]; } // lens shift: moves the picture, keeps the perspective
+    const vp = M.mul4(proj, view);
     return { pos, at, fov: fovDeg, view, proj, vp, ivp: M.inv4(vp), pxS: h / (2 * Math.tan(f / 2)), w, h, fw };
   };
 })();

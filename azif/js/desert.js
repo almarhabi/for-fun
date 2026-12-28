@@ -121,7 +121,7 @@ void main(){
 in vec3 vP;in vec3 vN;in vec2 vR;in vec2 vSW;in vec3 vT;in vec3 vB;out vec4 o;
 uniform sampler2D uRip,uNoise,uRelief,uReliefH;
 uniform vec3 uCam,uL,uKey,uAmbS,uAmbG,uAlb,uAlb2,uGlow,uGlowD;uniform vec2 uWind;uniform vec4 uPulse[3];
-uniform float uTime,uFogD,uFogH,uFogGain,uRipAmt,uGlit,uDust,uReliefOn,uNightDesat;uniform int uKind;uniform vec4 uRel;
+uniform float uTime,uFogD,uFogH,uFogGain,uRipAmt,uGlit,uDust,uReliefOn,uNightDesat,uHeapA;uniform int uKind;uniform vec4 uRel;
 float ign(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
 float glint(vec2 q,vec3 N,vec3 V,vec3 L){vec2 c=floor(q);vec3 r=h32(c);vec3 n=normalize(N+(r-.5)*1.5);
   float s=max(dot(reflect(-L,n),V),0.);vec2 f=fract(q)-.5;return pow(smoothstep(.94,1.,s),3.)*smoothstep(.5,.0,length(f))*step(.86,h21(c+7.));}
@@ -160,7 +160,7 @@ void main(){
   float var=.86+.28*(.5*g1.b+.5*texture(uNoise,q*.013).b);
   vec3 alb=mix(uAlb,uAlb2,smoothstep(.35,.7,texture(uNoise,q*.0045+.2).b))*var*(.90+.2*r1.z*flatn);
   alb*=.93+.14*(g1.r-.5)+.10*(g2.g-.5);
-  alb*=1.+.42*smoothstep(.05,.7,heap);
+  alb*=1.+uHeapA*smoothstep(.05,.7,heap);
   float up=N.y*.5+.5;
   vec3 amb=(mix(uAmbG,uAmbS,up)+uGlow*pow(sat((dot(N,uGlowD)+.35)/1.35),1.6))*cav*(.80+.20*r1.z*flatn);
   // sand scatters forward: crests glow when they stand between us and the light
@@ -256,7 +256,7 @@ void main(){
   const PLUME_FS = G.noise + `
 in vec3 vP;in vec2 vU;in float vE;out vec4 o;uniform sampler2D uNoise;uniform vec3 uCam,uL,uKey,uAmbS;uniform float uTime,uAmt;uniform vec4 uPl;
 void main(){
-  float a=texture(uNoise,vec2(vU.x*.038,vU.y*.026-uTime*.16)).b;float b=texture(uNoise,vec2(vU.x*.10+a*.08,vU.y*.052-uTime*.30)).a;
+  float a=texture(uNoise,vec2(vU.x*.021,vU.y*.026-uTime*.16)).b;float b=texture(uNoise,vec2(vU.x*.048+a*.10,vU.y*.060-uTime*.30)).a;
   float g=texture(uNoise,vec2(vU.x*.012+uTime*.010,uTime*.021)).b;
   float d=smoothstep(.22,.95,a*.55+b*.55)*smoothstep(.38,.72,g)*pow(1.-vE,2.6)*smoothstep(0.,.03,vE);
   float ed=smoothstep(uPl.x,uPl.x+14.,vU.x)*smoothstep(uPl.y,uPl.y-14.,vU.x);
@@ -344,7 +344,7 @@ void main(){
   for(int i=0;i<18;i++){t+=st*(1.+float(i)*.22)*(i==0?jit:1.);vec2 q=vUv+dir*t*vec2(1.,uPx.y*uCell.x/(uPx.x*uCell.y));
     float dm=t/uPx.x*uCell.x;float hh=H(q)-c-tn*dm;s=min(s,1.-hh/(.03+dm*.05));if(s<=0.)break;}
   float roll=texture(uS,vUv).g*uRoll;
-  if(roll>.001){vec2 m=vUv/uPx*vec2(1.,uCell.y/uCell.x)-vec2(0.,uTime*58.);g+=(vec2(vn(m*.62),vn(m*.62+31.))-.5+(vec2(vn(m*.21+7.),vn(m*.21+53.))-.5)*.8)*min(roll*8.,.50);}
+  if(roll>.001){vec2 m=vUv/uPx*vec2(1.,uCell.y/uCell.x)-vec2(0.,uTime*58.);g+=(vec2(vn(m*.62),vn(m*.62+31.))-.5+(vec2(vn(m*.21+7.),vn(m*.21+53.))-.5)*.8)*min(roll*9.,.62);}
   o=vec4(g,clamp(s,0.,1.),cav*3.);
 }`;
 
@@ -425,7 +425,7 @@ void main(){
       this.carveT = AZ.target(this.simW, this.simH, 'rgba16f');
       this.kicks = [];
       this.carve = { t: -1, on: false, depth: 0.62 };
-      this.brush = null;
+      this.margin = 0.045; // how far below the angle of repose sand keeps rolling
       this.energy = 0;
       this.pulses = [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]];
       this.lutKey = '';
@@ -523,7 +523,7 @@ void main(){
       AZ.pass(this.pr.sim, {
         uS: this.sim.read, uCarve: this.carveT, uPx: [1 / this.simW, 1 / this.simH], uSize: this.size, uOrg: this.org,
         uCell: [this.size[0] / this.simW, this.size[1] / this.simH / COS_R],
-        uDt: dt, uMargin: 0.045, uVel: 6.2, uSeed: (this.seed = ((this.seed || 0) + 1.37) % 97), uHeal: o.heal || 0,
+        uDt: dt, uMargin: this.margin, uVel: 6.2, uSeed: (this.seed = ((this.seed || 0) + 1.37) % 97), uHeal: o.heal || 0,
         uBrush: b ? b.seg : [0, 0, 0, 0], uBrushP: b ? [b.r, b.depth, b.push, b.amt] : [1, 0, 0, 0],
         uKick: k || [0, 0, 1, 0], uCarveP: [c.t, c.depth, 0, c.on ? 1 : 0],
       }, this.sim.write);
@@ -542,7 +542,7 @@ void main(){
       const L = env.keyDir;
       AZ.pass(this.pr.relief, {
         uS: this.sim.read, uPx: [1 / this.simW, 1 / this.simH], uCell: [this.size[0] / this.simW, this.size[1] / this.simH / COS_R],
-        uLoc: [M.dot(L, T), M.dot(L, D), Math.max(M.dot(L, N), 0.05)], uAmp: 1, uTime: time, uRoll: 1, uReach: 1.5 * this.simW / 1024,
+        uLoc: [M.dot(L, T), M.dot(L, D), Math.max(M.dot(L, N), 0.05)], uAmp: 1, uTime: time, uRoll: 1.9, uReach: 1.5 * this.simW / 1024,
       }, this.relief);
       this.relief.mips();
     }
@@ -597,7 +597,7 @@ void main(){
       const gl = AZ.gl, set = o.scene === 'dawn' ? this.dawn : this.night, patch = o.patch || null;
       this.updateSky(env);
       const focus = o.scene === 'dawn' ? [0, 0, -30] : [-4, 4, -44], ext = o.scene === 'dawn' ? 150 : 118;
-      const lvp = this.lightVP(env, focus, ext), gnd = o.scene === 'dawn' ? [0.5, 30, 0] : [2.4, 46, -0.1];
+      const lvp = this.lightVP(env, focus, ext), gnd = o.scene === 'dawn' ? [0.5, 30, 0] : [0.95, 46, 0.12];
       // shadow map
       this.shadow.bind();
       gl.colorMask(false, false, false, false);
@@ -617,7 +617,7 @@ void main(){
       const common = {
         uVP: cam.vp, uCam: cam.pos, uGrid: [0, o.scene === 'dawn' ? 0 : -20, 1.2, 2600], uGround: gnd, uL: env.keyDir, uKey: env.key, uAmbS: env.ambS, uAmbG: env.ambG,
         uAlb: env.alb, uAlb2: env.alb2, uGlow: env.glow, uGlowD: env.glowD, uWind: wd, uTime: time, uFogD: env.fogD, uFogH: env.fogH, uFogGain: env.fogGain, uRipAmt: env.ripple, uGlit: env.glitter,
-        uDust: env.dust, uNightDesat: env.desat, uSky: this.lut, uRip: this.rip, uNoise: this.noise, uRelief: patch ? patch.relief : this.relief, uReliefH: patch ? patch.height : this.noise,
+        uDust: env.dust, uNightDesat: env.desat, uHeapA: env.heap, uSky: this.lut, uRip: this.rip, uNoise: this.noise, uRelief: patch ? patch.relief : this.relief, uReliefH: patch ? patch.height : this.noise,
         uReliefAmp: patch ? patch.amp : 0, uShadow: this.shadow, uLightVP: lvp, uShadowSoft: env.shadowSoft, uPulse: [].concat(...this.pulses),
       };
       this.drawTerrain(this.pr.terrain, common, set, { relief: o.scene !== 'dawn', patch: patch ? patch.rect : null });
