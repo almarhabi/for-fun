@@ -11,9 +11,10 @@
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   // The page may live inside claude.ai, which saves files and lends the microphone on its own terms.
   const host = W.claude && typeof W.claude.use === 'function' ? (k) => W.claude.use(k).catch(() => null) : () => Promise.resolve(null);
-  let back = 0; // the hour to return to after a reload that the visitor did not ask for: a new version, or the microphone being allowed
-  { const [c, t] = (store.get('azif.back') || '').split(' ').map(Number); if (Date.now() - t < 180000) back = c || 0; store.set('azif.back', ''); }
-  const remember = () => store.set('azif.back', app.C.toFixed(3) + ' ' + Date.now());
+  // The hour to return to after a reload that the visitor did not ask for: a new version, or the microphone being allowed.
+  let back = 0, toSing = false;
+  { const [c, t, s] = (store.get('azif.back') || '').split(' ').map(Number); if (Date.now() - t < 180000) { back = c || 0; toSing = s === 1; } store.set('azif.back', ''); }
+  const remember = (s) => store.set('azif.back', app.C.toFixed(3) + ' ' + Date.now() + ' ' + (s ? 1 : 0));
   try {
     const hot = (W.claude && W.claude.hot) || {};
     if (hot.ready) hot.ready((d) => { if (d && d.c > 0.3 && !app.entered) back = +d.c; });
@@ -410,22 +411,42 @@
     if (nx) { tone.mine = true; tone.goal = nx; }
   });
 
-  /* the visitor's own voice, lifted by octaves until the plate can answer */
+  /* The visitor's own voice. A sung note is a stack of harmonics, and the plate answers the one that
+     falls nearest to a resonance of its own. A third of a second of memory keeps the figure steady
+     while the voice wavers. */
+  let heard = [], held = -1;
+  function answer(f) {
+    if (!heard.length) heard = peaks.map(() => 0);
+    let top = 0, drift = 0;
+    peaks.forEach((p, i) => {
+      const h = Math.max(1, Math.round(p / f)), off = 12 * Math.log2((h * f) / p); // semitones from that harmonic to the resonance
+      heard[i] += (Math.exp(-3 * off * off) * Math.pow(h, -0.7) * Math.sqrt(plate.model.response(p)) - heard[i]) * 0.16;
+      if (heard[i] > heard[top]) top = i;
+    });
+    if (held < 0 || heard[top] > heard[held] * 1.35) held = top;
+    { const p = peaks[held]; drift = M.clamp(12 * Math.log2((Math.max(1, Math.round(p / f)) * f) / p), -0.5, 0.5); }
+    return peaks[held] * Math.pow(2, (drift * 0.2) / 12);
+  }
   const mic = $('#mic'), audioMode = (t) => { try { if (navigator.audioSession) navigator.audioSession.type = t; } catch (e) { /* older browsers */ } }; // an iPhone set to playback refuses to listen
   function micOff() { if (!tone.mic) return; clearInterval(tone.mic.id); tone.mic.stream.getTracks().forEach((t) => t.stop()); if (tone.mic.own) tone.mic.ctx.close(); tone.mic = null; audioMode('playback'); mic.setAttribute('aria-pressed', 'false'); mic.textContent = 'أو غنِّ لها'; }
   mic.addEventListener('click', async () => {
     if (tone.mic) { micOff(); return; }
-    mic.textContent = 'نطلب إذن الميكروفون…'; remember(); audioMode('play-and-record');
+    mic.textContent = 'نطلب إذن الميكروفون…'; remember(true); audioMode('play-and-record');
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: false, autoGainControl: true } });
       store.set('azif.back', '');
       const own = !app.sound.ctx, ctx = app.sound.ctx || new (W.AudioContext || W.webkitAudioContext)(), an = ctx.createAnalyser(), x = new Float32Array(2048);
       an.fftSize = 2048; ctx.createMediaStreamSource(stream).connect(an);
-      const id = setInterval(() => { an.getFloatTimeDomainData(x); let f = pitch(x, ctx.sampleRate); if (!f) return; while (f < 330) f *= 2; while (f > 2100) f /= 2; tone.goal = f; tone.mine = true; }, 45);
+      const id = setInterval(() => { an.getFloatTimeDomainData(x); const f = pitch(x, ctx.sampleRate); if (!f) return; tone.goal = answer(f); tone.mine = true; }, 45);
       tone.mic = { stream, ctx, own, id }; mic.setAttribute('aria-pressed', 'true'); mic.textContent = 'نسمعك. أطِل النغمة. (إيقاف)';
     } catch (e) { audioMode('playback'); mic.textContent = 'تعذّر الوصول إلى الميكروفون'; setTimeout(() => { if (!tone.mic) mic.textContent = 'أو غنِّ لها'; }, 3200); }
   });
-  host('permissions').then(async (p) => { if (p && p.state && (await p.state('microphone')) === 'unavailable') mic.hidden = true; }).catch(() => {});
+  host('permissions').then(async (p) => {
+    const s = p && p.state ? String(await p.state('microphone')) : '';
+    mic.hidden = s === 'unavailable';
+    if (!toSing || !s || /unavailable|denied|prompt/.test(s) || app.entering) { toSing = false; return; }
+    $('#gate-t').textContent = 'المايك جاهز.'; $('#gate .sub').textContent = 'ادخل، وغنِّ للصفيحة نغمةً طويلة.'; // it was allowed a moment ago, and the page came back for it
+  }).catch(() => { toSing = false; });
   // McLeod's normalised difference, first strong peak
   function pitch(x, sr) {
     const n = 1024, lo = Math.floor(sr / 900), hi = Math.min(1000, Math.ceil(sr / 75)), r = new Float32Array(hi + 2);
@@ -580,6 +601,8 @@
     $('#gate').classList.add('open'); B.classList.remove('shut'); shut(false); app.C = 0; W.scrollTo(0, 0);
     if (back > 0.3) { measure(); goTo(back, false); app.C = readC(); }
     await wait(calm.matches ? 50 : 900); measure(); app.entered = true;
+    if (toSing && back > 4.3 && back < 4.9) { await wait(700); mic.click(); }
+    toSing = false; back = 0;
   }
   $('#go').addEventListener('click', () => enter(true));
   $('#hush').addEventListener('click', () => enter(false));
@@ -589,6 +612,6 @@
   W.addEventListener('resize', () => { if (!app.ready) return; measure(); size(false); });
   D.addEventListener('visibilitychange', () => { if (!app.ready) return; run(!D.hidden); app.sound.suspend(D.hidden); if (D.hidden) micOff(); });
   if ('scrollRestoration' in W.history) W.history.scrollRestoration = 'manual';
-  Object.assign(app, { goTo, tick, simulate, draw, run, size, setName, enter, measure, view });
+  Object.assign(app, { answer, goTo, tick, simulate, draw, run, size, setName, enter, measure, view });
   boot().catch((e) => { console.error(e); flat(); });
 })();
