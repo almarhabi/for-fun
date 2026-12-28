@@ -38,13 +38,13 @@
     const g = x.createLinearGradient(0, H * 0.74, 0, H);
     g.addColorStop(0, 'rgba(26,12,6,0)'); g.addColorStop(0.55, 'rgba(26,12,6,.62)'); g.addColorStop(1, 'rgba(18,8,4,.88)');
     x.fillStyle = g; x.fillRect(0, H * 0.74, W, H * 0.26);
-    await Promise.all(['700 80px "Aref Ruqaa Azif"', '400 30px "Plex Azif"', '300 30px "Plex Azif"'].map((f) => document.fonts.load(f, 'شمسة').catch(() => {})));
+    await Promise.all(['700 80px "Aref Ruqaa Azif"', '400 30px "Azif Sans"', '300 30px "Azif Sans"'].map((f) => document.fonts.load(f, 'شمسة').catch(() => {})));
     x.direction = 'rtl'; x.textBaseline = 'alphabetic'; x.shadowColor = 'rgba(12,5,2,.55)'; x.shadowBlur = 18;
     const L = 78, R = W - 78, put = (t, px0, y, font, col, al, max) => { x.font = font; x.fillStyle = col; x.textAlign = al; let k = parseInt(font.match(/(\d+)px/)[1], 10); while (max && x.measureText(t).width > max && k > 20) { k -= 2; x.font = font.replace(/\d+px/, k + 'px'); } x.fillText(t, px0, y); };
     put(/^[\x00-\u02ff]+$/.test(o.name) ? o.name : 'شمسة ' + o.name, R, H - 138, '700 78px "Aref Ruqaa Azif","Reem Kufi Azif",serif', '#f6ead8', 'right', 720);
-    put(`مجموع الاسم ${ar(s.total)}   •   ${ar(s.n)} ${s.n > 10 ? 'ضلعًا' : 'أضلاع'}   •   مقام ${s.maqam.name}`, R, H - 78, '400 29px "Plex Azif",sans-serif', '#ecc58d', 'right', 620);
+    put(`مجموع الاسم ${ar(s.total)}   •   ${ar(s.n)} ${s.n > 10 ? 'ضلعًا' : 'أضلاع'}   •   مقام ${s.maqam.name}`, R, H - 78, '400 29px "Azif Sans",sans-serif', '#ecc58d', 'right', 620);
     put('عزيف', L, H - 138, '700 50px "Aref Ruqaa Azif",serif', '#f6ead8', 'left');
-    put(day(), L, H - 78, '300 24px "Plex Azif",sans-serif', 'rgba(246,234,216,.82)', 'left', 360);
+    put(day(), L, H - 78, '300 24px "Azif Sans",sans-serif', 'rgba(246,234,216,.82)', 'left', 360);
     return new Promise((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error('poster'))), 'image/jpeg', 0.93));
   };
 })();

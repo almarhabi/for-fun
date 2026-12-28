@@ -281,11 +281,12 @@
   }
   // Trade pixels for smoothness when the device asks for it. If fewer pixels do not help
   // (a screen capped at 30 Hz, a slow processor), give the sharpness back and stop asking.
-  const pace = { med: 0, was: 1, done: false };
+  const pace = { med: 0, was: 1, done: false, sum: 0 };
   function adapt(gap) {
-    if (gap > 400 || !app.entered || pace.done) { slow.length = 0; return; }
-    slow.push(gap); if (slow.length < 40) return;
-    const med = slow.slice(8).sort((x, y) => x - y)[16]; slow = [];
+    if (gap > 2000 || !app.entered || pace.done) { slow.length = pace.sum = 0; return; }
+    slow.push(gap); pace.sum += gap;
+    if (slow.length < 40 && (pace.sum < 3000 || slow.length < 10)) return; // forty frames, or three seconds of fewer
+    const s = slow.slice(slow.length >> 2).sort((x, y) => x - y), med = s[s.length >> 1]; slow = []; pace.sum = 0;
     if (pace.med && med > pace.med * 0.94) { app.scale = pace.was; pace.done = true; size(true); return; }
     pace.med = 0;
     if (med > 22.5 && app.scale > 0.46) { pace.med = med; pace.was = app.scale; app.scale = Math.max(0.45, app.scale * M.clamp(Math.sqrt(17 / med), 0.66, 0.9)); size(true); }
@@ -534,7 +535,7 @@
     desert = app.desert = new AZ.Desert(q); post = app.post = new AZ.Post(q); await wait(0);
     ros = app.ros = new AZ.Rosette(q); plate = app.plate = new AZ.Plate(q); await wait(0);
     grains = app.grains = new AZ.Grains(q);
-    const fonts = [['700 80px "Aref Ruqaa Azif"', 'عزيف'], ['700 80px "Reem Kufi Azif"', 'عزيف Az'], ['400 40px "Amiri Azif"', 'عزيف'], ['300 20px "Plex Azif"', 'عزيف'], ['400 20px "Plex Azif"', 'عزيف'], ['500 20px "Plex Azif"', 'عزيف']].map(([f, t]) => D.fonts.load(f, t).catch(() => {}));
+    const fonts = [['700 80px "Aref Ruqaa Azif"', 'عزيف'], ['700 80px "Reem Kufi Azif"', 'عزيف Az'], ['400 40px "Amiri Azif"', 'عزيف'], ['300 20px "Azif Sans"', 'عزيف'], ['400 20px "Azif Sans"', 'عزيف'], ['500 20px "Azif Sans"', 'عزيف']].map(([f, t]) => D.fonts.load(f, t).catch(() => {}));
     // shaders compile off the main thread where the browser allows it
     const all = AZ.programs, t0 = performance.now();
     for (;;) { const n = all.filter((p) => p.compiled).length; prog(0.1 + (0.55 * n) / all.length); if (n === all.length || performance.now() - t0 > 25000) break; await wait(40); }
