@@ -23,7 +23,7 @@
   }
 
   AZ.wordField = function (word, o) {
-    o = Object.assign({ w: 768, h: 384, font: '"Aref Ruqaa Azif"', weight: 700, fill: 0.86, spread: 26 }, o);
+    o = Object.assign({ w: 768, h: 384, font: '"Aref Ruqaa Azif"', weight: 700, fill: 0.86, spread: 26, order: true }, o);
     const W = o.w, H = o.h, cv = document.createElement('canvas');
     cv.width = W; cv.height = H;
     const c = cv.getContext('2d', { willReadFrequently: true });
@@ -47,6 +47,14 @@
       inn[i] = a <= 0 ? 0 : a >= 1 ? 1e20 : Math.pow(Math.max(0, a - 0.5), 2);
     }
     edt(out, W, H); edt(inn, W, H);
+
+    if (!o.order) {
+      // R: near distance, fine; G: far distance, coarse. No writing order needed.
+      const d = new Uint8Array(N * 4), q = (v) => Math.max(0, Math.min(255, Math.round((v * 0.5 + 0.5) * 255)));
+      for (let i = 0; i < N; i++) { const sd = inside[i] ? inn[i] : -out[i]; d[i * 4] = q(sd / o.spread); d[i * 4 + 1] = q(sd / (o.spread * 8)); d[i * 4 + 3] = 255; }
+      const k = size / 200;
+      return { w: W, h: H, data: d, aspect: W / H, ink: [bw * k, bh * k] };
+    }
 
     // Connected pieces, then a flood from where the pen would land: right first, dots after bodies.
     const lab = new Int32Array(N).fill(-1), pieces = [], st = new Int32Array(N);

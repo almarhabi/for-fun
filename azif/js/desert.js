@@ -119,7 +119,7 @@ void main(){
 
   const TERRAIN_FS = G.noise + G.lut + G.shadow + `
 in vec3 vP;in vec3 vN;in vec2 vR;in vec2 vSW;in vec3 vT;in vec3 vB;out vec4 o;
-uniform sampler2D uRip,uNoise,uRelief;
+uniform sampler2D uRip,uNoise,uRelief,uReliefH;
 uniform vec3 uCam,uL,uKey,uAmbS,uAmbG,uAlb,uAlb2,uGlow,uGlowD;uniform vec2 uWind;uniform vec4 uPulse[3];
 uniform float uTime,uFogD,uFogH,uFogGain,uRipAmt,uGlit,uDust,uReliefOn,uNightDesat;uniform int uKind;uniform vec4 uRel;
 float ign(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
@@ -138,6 +138,7 @@ void main(){
   vec2 wd=uWind,wp=vec2(-wd.y,wd.x);
   vec2 rq=vec2(dot(q,wp),dot(q,wd));
   vec4 r1=texture(uRip,rq/10.),r2=texture(uRip,rq/73.+.31);
+  float heap=uKind==3?texture(uReliefH,vR).r:0.;flatn*=1.-.88*smoothstep(.02,.35,heap);
   vec2 s=(r1.xy-.5)*uRipAmt*flatn+(r2.xy-.5)*uRipAmt*.65*(.35+.65*flatn);
   // slip faces carry long downslope streaks instead of ripples
   float str=texture(uNoise,vec2(vSW.x*.045,vSW.y*.006)).b+.5*texture(uNoise,vec2(vSW.x*.16,vSW.y*.015)).a;
@@ -159,6 +160,7 @@ void main(){
   float var=.86+.28*(.5*g1.b+.5*texture(uNoise,q*.013).b);
   vec3 alb=mix(uAlb,uAlb2,smoothstep(.35,.7,texture(uNoise,q*.0045+.2).b))*var*(.90+.2*r1.z*flatn);
   alb*=.93+.14*(g1.r-.5)+.10*(g2.g-.5);
+  alb*=1.+.42*smoothstep(.05,.7,heap);
   float up=N.y*.5+.5;
   vec3 amb=(mix(uAmbG,uAmbS,up)+uGlow*pow(sat((dot(N,uGlowD)+.35)/1.35),1.6))*cav*(.80+.20*r1.z*flatn);
   // sand scatters forward: crests glow when they stand between us and the light

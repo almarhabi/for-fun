@@ -178,16 +178,16 @@ void main(){vec2 p=gl_PointCoord*2.-1.;float r=dot(p,p);if(r>1.)discard;o=vec4(v
 
   const BODY_FS = G.noise + SHAPE + FIELD + `
 in vec2 vUv;out vec4 o;uniform mat4 uIVP;uniform vec3 uCam,uL,uKey,uAmb;uniform sampler2D uDens,uNoise;uniform float uPile,uTime,uDrive,uDiscA;uniform vec4 uTouch;uniform vec3 uBg;
-const float TH=.026;uniform vec3 uL2;uniform sampler2D uRip;
+const float TH=.026;uniform float uGloss;uniform vec3 uL2;uniform sampler2D uRip;
 vec3 room(vec3 d){float u=sat(d.y);vec3 c=mix(vec3(.034,.046,.072),vec3(.010,.016,.034),u);
   c+=vec3(.05,.075,.13)*pow(sat(dot(d,normalize(vec3(.55,.35,.75)))),7.)*.5;return c;}
 void main(){
   vec4 h=uIVP*vec4(vUv*2.-1.,1.,1.),n=uIVP*vec4(vUv*2.-1.,-1.,1.);vec3 rd=normalize(h.xyz/h.w-n.xyz/n.w),ro=uCam;
   // sand far below, out of focus
   float tg=(-1.55-ro.y)/min(rd.y,-1e-3);vec3 g=ro+rd*tg;vec2 q=g.xz;
-  vec2 rs=textureLod(uRip,(q.yx+q*.18)*.085+.13,3.6).xy-.5;float dune=texture(uNoise,q*.021+.2).b;
+  vec2 rs=textureLod(uRip,(q.yx+q*.18)*.060+.13,4.2).xy-.5;float dune=texture(uNoise,q*.021+.2).b;
   vec2 pc=q-vec2(.4,-.9);float pool=exp(-dot(pc,pc)*.075);
-  vec3 col=uBg*(.50+.8*dune+dot(rs,vec2(-.8,-1.))*4.2)*(.10+1.35*pool);
+  vec3 col=uBg*(.62+.55*dune+dot(rs,vec2(-.8,-1.))*1.0)*(.10+1.35*pool);
   float ss=shape((q+uL.xz/uL.y*1.55)*.96);col*=mix(.16,1.,smoothstep(.70,1.5,ss));
   col=rd.y>-.01?uBg*.2:col;
   float t0=-ro.y/rd.y,t1=(-TH-ro.y)/rd.y;vec3 p=ro+rd*t0,p1=ro+rd*t1;
@@ -211,7 +211,7 @@ void main(){
     vec3 Hv=normalize(normalize(uL2)-rd);vec2 ac=vec2(-along.y,along.x);
     float w1=dot(Hv.xz,along)/Hv.y,w2=dot(Hv.xz,ac)/Hv.y;
     float an=exp(-(w1*w1/.20+w2*w2/.0075))*.50+exp(-(w1*w1/.55+w2*w2/.060))*.17;
-    fc+=uKey*vec3(.98,.80,.60)*an*(.42+.55*(sc+1.)*.5)*.62;
+    fc+=uKey*vec3(.98,.80,.60)*an*(.42+.55*(sc+1.)*.5)*uGloss;
     // still lines stay dark; the moving bellies catch a breath of light
     fc+=vec3(.020,.030,.052)*smoothstep(.0,1.1,abs(u))*uDrive*.8;
     // sand: contact shade, cast shade, and its own mirror image
@@ -296,7 +296,7 @@ void main(){
       gl.clearColor(0, 0, 0, 1);
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
-      const lit = { uCam: cam.pos, uL: L, uL2: o.light2 || [-0.16, 0.66, -0.74], uRip: o.ripples, uKey: o.key || [2.7, 2.35, 1.95], uAmb: o.amb || [0.085, 0.11, 0.17], uDens: this.d0, uPile: 0.0105 };
+      const lit = { uCam: cam.pos, uL: L, uL2: o.light2 || [-0.16, 0.66, -0.74], uRip: o.ripples, uKey: o.key || [2.7, 2.35, 1.95], uAmb: o.amb || [0.085, 0.11, 0.17], uDens: this.d0, uPile: 0.0105, uGloss: o.gloss == null ? 0.34 : o.gloss };
       this.pr.body.use(Object.assign(this.fieldU(o), lit, { uIVP: cam.ivp, uNoise: o.noise, uTime: o.time, uDrive: this.drive, uTouch: o.touch || [0, 0, 0, 0], uBg: o.bg || [0.075, 0.080, 0.110] }));
       AZ.quad();
       gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LESS);

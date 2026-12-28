@@ -23,26 +23,34 @@ void main(){vec3 s=vec3(0.);
   o=vec4(mix(texture(uB,vUv).rgb,s,uMixK),1.);}`;
 
   // Golden-spiral gather at half size. uC holds the signed defocus (0 = in focus).
+  const DOFPRE_FS = `
+in vec2 vUv;layout(location=0) out vec4 o;uniform sampler2D uT,uC;uniform vec2 uPx;uniform float uMax;
+void main(){vec3 s=vec3(0.);float w=0.,cm=0.,ca=0.;
+  for(int i=0;i<4;i++){vec2 u=vUv+(vec2(i&1,i>>1)-.5)*uPx;vec3 t=min(texture(uT,u).rgb,vec3(30.));float c=texture(uC,u).r,k=1./(1.+max(t.r,max(t.g,t.b))*.25);s+=t*k;w+=k;if(abs(c)>abs(cm))cm=c;ca+=c*.25;}
+  o=vec4(s/w,clamp(mix(ca,cm,.5)*uMax,-uMax,uMax));}`;
   const DOF_FS = G.noise + `
-in vec2 vUv;out vec4 o;uniform sampler2D uT,uC;uniform vec2 uPx;uniform float uMax;uniform int uN;
+in vec2 vUv;out vec4 o;uniform sampler2D uT;uniform vec2 uPx;uniform float uMax;uniform int uN;
 void main(){
-  float c0=texture(uC,vUv).r*uMax,cc=min(abs(c0),uMax);vec3 s=min(texture(uT,vUv).rgb,vec3(24.));float w=1.;
-  float a0=h21(gl_FragCoord.xy)*6.2831853;
-  for(int i=1;i<64;i++){
+  vec4 c=texture(uT,vUv);float cc=abs(c.a);vec3 s=c.rgb;float w=1.,mx=cc;
+  for(int i=1;i<72;i++){
     if(i>=uN)break;
-    float f=sqrt(float(i)/float(uN)),r=f*uMax,a=a0+float(i)*2.3999632;vec2 u=vUv+vec2(cos(a),sin(a))*r*uPx;
-    vec3 t=min(texture(uT,u).rgb,vec3(24.));float tc=texture(uC,u).r*uMax,ac=min(abs(tc),uMax);
-    if(tc>c0)ac=min(ac,cc*1.5+.5);
-    float k=smoothstep(r-1.6,r+1.6,ac)*(1.+dot(t,vec3(.33))*.22);
-    s+=t*k;w+=k;
+    float r=sqrt((float(i)+.35)/float(uN))*uMax,a=float(i)*2.3999632;vec2 u=vUv+vec2(cos(a),sin(a))*r*uPx;
+    vec4 t=texture(uT,u);float ac=abs(t.a);
+    if(t.a>c.a)ac=min(ac,cc*1.6+.5);
+    float k=smoothstep(r-1.8,r+1.8,ac)*(1.+min(dot(t.rgb,vec3(.33)),8.)*.30);
+    s+=t.rgb*k;w+=k;
   }
   o=vec4(s/w,cc);
 }`;
+  // Closes the gaps between samples: the width of the filter follows the blur itself.
+  const DOFFILL_FS = `
+in vec2 vUv;out vec4 o;uniform sampler2D uT;uniform vec2 uPx;uniform float uSp;
+void main(){vec4 c=texture(uT,vUv);float r=min(c.a*uSp,3.2)+.35;vec4 s=c*.25;
+  for(int y=-1;y<2;y++)for(int x=-1;x<2;x++){if(x==0&&y==0)continue;float w=(2.-abs(float(x)))*(2.-abs(float(y)))/16.;s+=texture(uT,vUv+vec2(x,y)*uPx*r)*w;}
+  o=s;}`;
   const DOFMIX_FS = `
-in vec2 vUv;out vec4 o;uniform sampler2D uT,uB,uC;uniform float uMax;uniform vec2 uPx;
-void main(){vec4 b=texture(uB,vUv);vec3 q=b.rgb*.4;float ac=b.a*.4;
-  for(int i=0;i<4;i++){vec4 t=texture(uB,vUv+(vec2(i&1,i>>1)*2.-1.)*uPx*1.2);q+=t.rgb*.15;ac+=t.a*.15;}
-  float c=max(min(abs(texture(uC,vUv).r)*uMax,uMax),ac*.85);o=vec4(mix(texture(uT,vUv).rgb,q,smoothstep(.6,2.6,c)),1.);}`;
+in vec2 vUv;out vec4 o;uniform sampler2D uT,uB,uC;uniform float uMax;
+void main(){vec4 b=texture(uB,vUv);float c=max(min(abs(texture(uC,vUv).r)*uMax,uMax),b.a*.85);o=vec4(mix(texture(uT,vUv).rgb,b.rgb,smoothstep(.7,2.8,c)),1.);}`;
 
   // Two scenes meet through a field of grains: each cell opens on its own time.
   const MIX_FS = G.noise + `
@@ -91,20 +99,21 @@ void main(){
     constructor(q) {
       const P = AZ.program;
       this.q = q;
-      this.pr = { down: P('down', null, DOWN_FS), up: P('up', null, UP_FS), dof: P('dof', null, DOF_FS), dofm: P('dofmix', null, DOFMIX_FS), mix: P('mix', null, MIX_FS), fin: P('final', null, FINAL_FS) };
+      this.pr = { down: P('down', null, DOWN_FS), up: P('up', null, UP_FS), dofp: P('dofpre', null, DOFPRE_FS), dof: P('dof', null, DOF_FS), doff: P('doffill', null, DOFFILL_FS), dofm: P('dofmix', null, DOFMIX_FS), mix: P('mix', null, MIX_FS), fin: P('final', null, FINAL_FS) };
     }
     resize(w, h) {
       if (this.w === w && this.h === h) return;
       this.w = w; this.h = h;
-      ['ms', 'a', 'b', 'c', 'gb', 'half'].forEach((k) => this[k] && this[k].free());
+      ['ms', 'a', 'b', 'c', 'gb', 'half', 'half2'].forEach((k) => this[k] && this[k].free());
       (this.levels || []).forEach((l) => { l.d.free(); l.u.free(); });
       this.ms = AZ.msaa(w, h, 'rgba16f', this.q.samples);
       if (!this.ms.ok) this.ms = AZ.msaa(w, h, 'rgba8', this.q.samples);
       this.a = AZ.target(w, h, 'rgba16f');
       this.b = AZ.target(w, h, 'rgba16f');
       this.c = AZ.target(w, h, 'rgba16f');
-      this.gb = AZ.target(w, h, ['rgba16f', 'r16f']);
+      this.gb = AZ.target(w, h, ['rgba16f', 'r16f'], { depth: true });
       this.half = AZ.target(w >> 1, h >> 1, 'rgba16f');
+      this.half2 = AZ.target(w >> 1, h >> 1, 'rgba16f');
       this.levels = [];
       let lw = w, lh = h;
       for (let i = 0; i < 6; i++) {
@@ -115,9 +124,12 @@ void main(){
     }
     // Scene drawn into this.gb (colour + defocus) -> dst
     dof(dst, maxPx, n) {
-      const g = this.gb, h = this.half;
-      AZ.pass(this.pr.dof, { uT: g.texs[0], uC: g.texs[1], uPx: [1 / this.w, 1 / this.h], uMax: maxPx, uN: n }, h);
-      AZ.pass(this.pr.dofm, { uT: g.texs[0], uC: g.texs[1], uB: h, uMax: maxPx, uPx: [1 / h.w, 1 / h.h] }, dst);
+      const g = this.gb, h = this.half, k = this.half2, px = [1 / this.w, 1 / this.h], hp = [1 / h.w, 1 / h.h];
+      AZ.pass(this.pr.dofp, { uT: g.texs[0], uC: g.texs[1], uPx: px, uMax: maxPx }, h);
+      AZ.pass(this.pr.dof, { uT: h, uPx: px, uMax: maxPx, uN: n }, k);
+      AZ.pass(this.pr.doff, { uT: k, uPx: hp, uSp: 0.95 / Math.sqrt(n) }, h);
+      AZ.pass(this.pr.doff, { uT: h, uPx: hp, uSp: 0.55 / Math.sqrt(n) }, k);
+      AZ.pass(this.pr.dofm, { uT: g.texs[0], uC: g.texs[1], uB: k, uMax: maxPx }, dst);
     }
     mix(a, b, q, mode, scale, dst) {
       AZ.pass(this.pr.mix, { uT: a, uB: b, uQ: q, uMode: mode, uScale: scale || 26, uRes: [this.w, this.h] }, dst);

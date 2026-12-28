@@ -1,4 +1,5 @@
-/* Azif: the rosette as a wave field. One source for the plate, the desert and the poster. */
+/* Azif: the rosette as a wave field, with the visitor's name at its heart.
+   One source for the plate, the desert and the poster. */
 (function () {
   'use strict';
   const AZ = window.AZ, G = AZ.G;
@@ -6,37 +7,46 @@
   // u is a sum of N-fold standing waves; its gradient is exact, so lines keep one width.
   G.rosette = `
 uniform vec4 uW[14];uniform int uC;uniform float uN;
+uniform sampler2D uText;uniform vec4 uTb; // medallion radius, half width, half height, distance per texture unit
+const float RIM=.958;
 vec3 star(vec2 p,float k,float ph){vec3 s=vec3(0.);int h=int(uN*.5+.5);
   for(int j=0;j<8;j++){if(j>=h)break;float a=ph+float(j)*6.2831853/uN;vec2 d=vec2(cos(a),sin(a));float q=k*dot(p,d);s+=vec3(cos(q),-sin(q)*k*d);}
   return s/float(h);}
 vec3 field(vec2 p){vec3 u=vec3(0.);for(int i=0;i<14;i++){if(i>=uC)break;u+=uW[i].y*star(p,uW[i].x,uW[i].z);}return u;}
-float nodal(vec2 p){vec3 u=field(p);return abs(u.x)/sqrt(dot(u.yz,u.yz)+2.2);}
+// Signed distance to the written name, positive inside a stroke.
+float nameSd(vec2 p){vec2 u=p/uTb.yz*.5+.5,m=max(-u,u-1.);float o=max(max(m.x,m.y),0.);vec2 t=(texture(uText,clamp(u,0.,1.)).rg-.5)*2.*uTb.w;
+  return mix(t.x,t.y*8.,smoothstep(.75,.95,abs(t.x)/uTb.w))-o*uTb.y*2.;}
+// Distance to the nearest line of the drawing: standing waves, rim and medallion ring.
+float lines(vec2 p,float r,vec3 u){
+  float d=abs(u.x)/sqrt(dot(u.yz,u.yz)+2.2);
+  d=mix(d,9.,smoothstep(RIM-.035,RIM-.02,r));
+  if(uTb.x>0.){d=mix(9.,d,smoothstep(uTb.x+.018,uTb.x+.036,r));d=min(d,abs(r-uTb.x));}
+  return min(d,abs(r-RIM));}
 `;
 
-  // R: field, G: distance to the nearest nodal line (disc units), B: |u| softened toward the rim.
+  // R: displacement the plate feels, G: distance to the drawing (disc units), A: radius.
   const FIELD_FS = G.noise + G.rosette + `
-in vec2 vUv;out vec4 o;uniform float uHalf;
-void main(){vec2 p=(vUv*2.-1.)*uHalf;float r=length(p);vec3 u=field(p);
-  float d=abs(u.x)/sqrt(dot(u.yz,u.yz)+2.2);
-  float rim=abs(r-.965);d=mix(d,9.,smoothstep(.925,.94,r));d=min(d,rim);
-  o=vec4(u.x,d,min(1.,abs(u.x)*1.2+.02),r);}`;
+in vec2 vUv;out vec4 o;
+void main(){vec2 p=vUv*2.-1.;float r=length(p);vec3 u=field(p);float d=lines(p,r,u);
+  float v=u.x*mix(1.,clamp((RIM-r)*22.,-1.,1.),smoothstep(RIM-.07,RIM-.03,r));
+  if(uTb.x>0.){float k=clamp((r-uTb.x)*18.,-1.,1.);
+    v=r>uTb.x?v*k:(1.-exp(-max(-nameSd(p)-.001,0.)*13.))*-k*1.25;}
+  o=vec4(v,d,0.,r);}`;
 
-  // Ridges heaped along the nodal lines, then taken away again by the wind.
+  // Ridges heaped along the lines, then taken away again by the wind.
   const HEAP_FS = G.noise + G.rosette + `
 in vec2 vUv;out vec4 o;uniform float uHalf,uWidth,uGone,uGrow,uTime;uniform vec2 uWind;
-void main(){vec2 p=(vUv*2.-1.)*uHalf;float r=length(p);vec3 u=field(p);
-  float d=abs(u.x)/sqrt(dot(u.yz,u.yz)+2.2);
-  d=mix(d,9.,smoothstep(.925,.94,r));d=min(d,abs(r-.965));
+void main(){vec2 p=(vUv*2.-1.)*uHalf;float r=length(p);vec3 u=field(p);float d=lines(p,r,u);
   // a ring of rays outside the rim, as on an illuminated page
   float a=atan(p.y,p.x),m=uN*2.;float ca=abs(fract(a*m/6.2831853+.5)-.5)*6.2831853/m*r;
   float ray=max(ca,max(1.012-r,r-(1.085+.045*cos(a*uN))));d=min(d,max(ray,0.)+.35*step(r,1.0));
   float n=vn(p*9.+3.)*.6+vn(p*23.)*.3+vn(p*51.)*.1;
-  float w=uWidth*(.90+.25*n);
   float front=dot(p,uWind)*.42+n*.95+.05;                    // the windward side goes first
   float g=smoothstep(0.,.42,uGone*1.75-front);
-  float t=d/(w*(1.+g*2.6));
+  float t=d/(uWidth*(.90+.25*n)*(1.+g*2.6));
   float h=.5*((1.-t)+sqrt((1.-t)*(1.-t)+.045))-.5*(sqrt((1.-2.4)*(1.-2.4)+.045)+(1.-2.4))*smoothstep(1.,2.4,t);
   h=max(h,0.)*smoothstep(3.2,1.3,t);
+  if(uTb.x>0.&&r<uTb.x){float s=nameSd(p)+(n-.5)*.004,q=sat((s+.004+g*.01)/(.020+g*.05));h=max(h,(1.-(1.-q)*(1.-q))*1.22);}
   h*=(1.-g)*(.86+.28*n)*smoothstep(0.,.25,uGrow-r*.55+n*.12);
   o=vec4(h,0.,g,1.);}`;
 
@@ -45,17 +55,25 @@ void main(){vec2 p=(vUv*2.-1.)*uHalf;float r=length(p);vec3 u=field(p);
       this.q = q;
       this.pf = AZ.program('field', null, FIELD_FS);
       this.ph = AZ.program('heap', null, HEAP_FS);
-      this.half = 1.0;
-      this.fieldT = AZ.target(512, 512, 'rgba16f');
+      this.fieldT = AZ.target(q.tier > 1 ? 640 : 512, q.tier > 1 ? 640 : 512, 'rgba16f');
+      this.blank = AZ.texture(1, 1, 'rgba8', { data: new Uint8Array([0, 0, 0, 255]) });
+    }
+    // The name as handwriting for the medallion; null keeps the centre open.
+    setName(word) {
+      if (this.nameT) { this.nameT.free(); this.nameT = null; }
+      if (!word) return;
+      const f = AZ.wordField(word, { w: 512, h: 256, font: '"Reem Kufi Azif"', fill: 0.86, spread: 16, order: false });
+      this.nameT = AZ.texture(f.w, f.h, 'rgba8', { data: f.data });
+      const u = 0.82 / Math.hypot(f.ink[0], f.ink[1]); // the ink box touches a circle just inside the ring
+      this.box = [0.475, (f.w * u) / 2, (f.h * u) / 2, 16 * u];
     }
     uniforms(s) {
       const w = new Float32Array(56);
       s.waves.forEach((v, i) => w.set(v, i * 4));
-      return { uW: w, uC: s.waves.length, uN: s.n };
+      return { uW: w, uC: s.waves.length, uN: s.n, uText: this.nameT || this.blank, uTb: this.nameT ? this.box : [0, 1, 1, 1] };
     }
-    bakeField(s, half) {
-      this.half = half;
-      AZ.pass(this.pf, Object.assign(this.uniforms(s), { uHalf: half }), this.fieldT);
+    bakeField(s) {
+      AZ.pass(this.pf, this.uniforms(s), this.fieldT);
       return this.fieldT;
     }
     bakeHeap(s, half, o, target) {

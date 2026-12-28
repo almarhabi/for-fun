@@ -22,7 +22,7 @@ void main(){
   const FS = G.noise + `
 in vec3 vW;flat in vec3 vC;flat in mat3 vRot;flat in vec3 vRad;flat in vec4 vS;
 layout(location=0) out vec4 o;layout(location=1) out vec4 oC;
-uniform vec3 uCam,uL,uKey,uSkyC,uWarm;uniform vec4 uFocus;uniform float uSync,uTime,uGlow;uniform mat4 uVP;
+uniform vec3 uCam,uL,uKey,uSkyC,uWarm;uniform vec4 uFocus;uniform float uSync,uTime,uGlow,uEdge;uniform mat4 uVP;
 vec3 Fc[5];float Fh[5];
 float smin(float a,float b,float k){float h=max(k-abs(a-b),0.)/k;return min(a,b)-h*h*k*.25;}
 float rho(vec3 n){float r=1.03;for(int i=0;i<5;i++){float d=dot(n,Fc[i]);if(d>.2)r=smin(r,Fh[i]/d,.10);}
@@ -41,7 +41,7 @@ void main(){
   float tm=-B/A,ml=length(ro+rd*tm);
   for(int k=0;k<4;k++){D=B*B-A*(C0-R*R);t=D>0.?(-B-sqrt(D))/A:tm;n=normalize(ro+rd*t);R=rho(n);}
   float ed=(R-ml),aa=fwidth(ml)*1.1;float cov=smoothstep(-aa,aa,ed);
-  if(cov<.01)discard;
+  if(uEdge>.5?(cov<.01||cov>=.995):cov<.995)discard; // solid interior first, soft rims after
   vec3 p=ro+rd*t;
   // surface normal from the radius function, then back to world space
   vec3 T=normalize(cross(n,abs(n.y)<.9?vec3(0,1,0):vec3(1,0,0))),Bt=cross(n,T);float e=.05;
@@ -139,15 +139,21 @@ void main(){vec4 h=uIVP*vec4(vUv*2.-1.,1.,1.),n=uIVP*vec4(vUv*2.-1.,-1.,1.);vec3
         return { p: a, q: q.map((v) => v / l), s: [rnd(), rnd(), rnd(), rnd()], ph: rnd() * 6.283, w: 1 + (rnd() - 0.5) * 0.9, i };
       });
       const gl = AZ.gl;
-      this.buf = new Float32Array(n * 13);
+      this.buf = new Float32Array(n * 26);
       this.vao = gl.createVertexArray();
       gl.bindVertexArray(this.vao);
       this.vbo = gl.createBuffer();
       gl.bindBuffer(gl.ARRAY_BUFFER, this.vbo);
       gl.bufferData(gl.ARRAY_BUFFER, this.buf.byteLength, gl.DYNAMIC_DRAW);
-      [[0, 4, 0], [1, 4, 16], [2, 4, 32], [3, 1, 48]].forEach(([l, c, o]) => { gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, c, gl.FLOAT, false, 52, o); gl.vertexAttribDivisor(l, 1); });
+      [0, 1, 2, 3].forEach((l) => { gl.enableVertexAttribArray(l); gl.vertexAttribDivisor(l, 1); });
       gl.bindVertexArray(null);
       this.order = 0; this.clock = 0;
+    }
+    point(first) {
+      const gl = AZ.gl, b = first * 52;
+      gl.bindVertexArray(this.vao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.vbo);
+      [[0, 4, 0], [1, 4, 16], [2, 4, 32], [3, 1, 48]].forEach(([l, c, o]) => gl.vertexAttribPointer(l, c, gl.FLOAT, false, 52, b + o));
     }
     /* Kuramoto: each grain keeps its own pace until the pull of the crowd wins. */
     step(dt, pull) {
@@ -167,27 +173,34 @@ void main(){vec4 h=uIVP*vec4(vUv*2.-1.,1.,1.),n=uIVP*vec4(vUv*2.-1.,-1.,1.);vec3
       const gl = AZ.gl, b = this.buf, c = cam.pos, amp = o.amp;
       this.g.forEach((g) => (g.d = (g.p[0] - c[0]) ** 2 + (g.p[1] - c[1]) ** 2 + (g.p[2] - c[2]) ** 2));
       this.g.sort((a, b2) => b2.d - a.d);
-      let k = 0, n = 0;
+      let k = this.N * 13, n = 0;
       for (const g of this.g) {
         if (M.dot(M.sub(g.p, c), cam.fw) < 0.4 || g.d < 2.6) continue;
-        const lift = amp * Math.max(0, Math.sin(g.ph));
-        b[k] = g.p[0]; b[k + 1] = g.p[1] + lift; b[k + 2] = g.p[2]; b[k + 3] = g.p[3];
-        b[k + 4] = g.q[0]; b[k + 5] = g.q[1]; b[k + 6] = g.q[2]; b[k + 7] = g.q[3];
-        b[k + 8] = g.s[0]; b[k + 9] = g.s[1]; b[k + 10] = g.s[2]; b[k + 11] = g.s[3];
-        b[k + 12] = g.ph; k += 13; n++;
+        const lift = amp * Math.max(0, Math.sin(g.ph)), m = k;
+        b[k++] = g.p[0]; b[k++] = g.p[1] + lift; b[k++] = g.p[2]; b[k++] = g.p[3];
+        b[k++] = g.q[0]; b[k++] = g.q[1]; b[k++] = g.q[2]; b[k++] = g.q[3];
+        b[k++] = g.s[0]; b[k++] = g.s[1]; b[k++] = g.s[2]; b[k++] = g.s[3];
+        b[k++] = g.ph; n++;
+        b.copyWithin((this.N - n) * 13, m, k);
       }
       gl.bindBuffer(gl.ARRAY_BUFFER, this.vbo);
-      gl.bufferSubData(gl.ARRAY_BUFFER, 0, b, 0, k);
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, b);
       const u = { uCam: cam.pos, uVP: cam.vp, uIVP: cam.ivp, uL: M.norm(o.light || [-0.42, 0.42, -0.80]), uKey: o.key || [2.6, 2.75, 3.0], uSkyC: o.sky || [0.050, 0.082, 0.150], uWarm: o.warm || [0.135, 0.062, 0.022], uFocus: [cam.fw[0], cam.fw[1], cam.fw[2], o.focus], uSync: this.order, uTime: o.time, uGlow: o.glow };
       o.target.bind();
       gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
       this.bg.use(u); AZ.quad();
-      gl.enable(gl.BLEND);
-      gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      gl.depthMask(true); gl.clearDepth(1); gl.clear(gl.DEPTH_BUFFER_BIT);
+      gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LESS);
+      // Interiors front to back, so hidden grains cost nothing; then blended rims back to front.
       this.pr.use(u);
-      gl.bindVertexArray(this.vao);
+      this.point(this.N - n); this.pr.set({ uEdge: 0 });
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
-      gl.disable(gl.BLEND);
+      gl.enable(gl.BLEND); gl.depthMask(false);
+      gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      this.point(this.N); this.pr.set({ uEdge: 1 });
+      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
+      gl.disable(gl.BLEND); gl.depthMask(true); gl.disable(gl.DEPTH_TEST);
+      gl.bindVertexArray(null);
     }
   }
   AZ.Grains = Grains;
