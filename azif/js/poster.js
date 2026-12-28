@@ -12,19 +12,20 @@
   function render(o) {
     const { desert, post, ros, dawn, shamsa } = o, gl = AZ.gl, env = AZ.envDawn(4.1, -32), D = dawn;
     env.dust = 0; env.motes = 0; env.glitter = 3.2;
-    ros.bakeHeap(shamsa, D.HALF / D.R, { width: 0.0235, gone: 0, wind: env.wind }, D.heap);
-    desert.bakePatchRelief(D.heap, D.HALF, 0.70, env, 0, 2.6, D.rel);
+    const own = !D.sheet || D.sheet.size < 1536, S = own ? ros.sheet(1536, D.HALF / D.R) : D.sheet;
+    ros.draw(S, shamsa); ros.blow(S, 0, env.wind); D.gone = -1; D.lit = null; // the page draws its own again afterwards
+    desert.bakePatchRelief(S.heap, D.HALF, 0.70, env, S.rel);
     post.resize(W, H);
     const fov = 30, dist = 45.5 / (Math.tan((fov * Math.PI) / 360) * (W / H)), el = (78 * Math.PI) / 180;
     const cam = AZ.camera([0, Math.sin(el) * dist, Math.cos(el) * dist], [0, 0, 0], fov, W, H, 0, [0, 0.135]);
-    desert.render(cam, env, 0, { scene: 'dawn', target: post.ms, patch: { rect: [0, 0, D.HALF, 0], relief: D.rel, height: D.heap, amp: 0.70 } });
+    desert.render(cam, env, 0, { scene: 'dawn', target: post.ms, patch: { rect: [0, 0, D.HALF, 0], relief: S.rel, height: S.heap, amp: 0.70 } });
     post.ms.resolve(post.a);
     const out = AZ.target(W, H, 'rgba8'), px = new Uint8Array(W * H * 4);
     post.final(post.a, Object.assign({}, AZ.GRADE.dawn, { vignette: 0.30, grain: 0.012, exposure: 1.08 }), 0, out);
     gl.bindFramebuffer(gl.FRAMEBUFFER, out.fbo);
     gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, px);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    out.free();
+    out.free(); if (own) S.free();
     return px;
   }
 

@@ -53,8 +53,13 @@
   let gl, q, desert, post, ros, plate, grains, cam = null, view = {};
   const cv = $('#scene'), rig = {};
 
-  function rigs(asp) {
+  // How much of the screen the words need, from the bottom edge up. The name form grows with a long
+  // name and climbs above an on-screen keyboard; the plate glides out of its way (view.sign follows view.need).
+  const room = (sel, min) => { const r = $(sel).getBoundingClientRect(); return Math.max(min, r.height ? (view.h || 720) - r.top + 40 : 0); };
+  const formRoom = () => { view.need = room('#sahar .name', view.tall ? 290 : 270); };
+  function rigs(asp, gliding) {
     const tall = asp < 0.85; view.tall = tall; view.asp = asp;
+    if (!gliding) { formRoom(); view.sign = view.need; }
     view.box = tall ? [0.06, -0.06, 0.84, 0] : [0.07, -0.10, M.clamp(0.46 * (1.78 / asp), 0.40, 0.72), 0];
     rig.night = new AZ.Rig(tall ? [
       { c: 0, pos: [8, 7, 36], at: [-9, 12.5, -50], fov: 50 }, { c: 0.55, pos: [8, 7.1, 34], at: [-9, 12.7, -50], fov: 50 },
@@ -77,10 +82,10 @@
     // The plate shares the screen with words: beside them when there is width, above them when there is not.
     const fov = tall ? 44 : 34, tn = Math.tan((fov * Math.PI) / 360), Dt = Math.max(1.16 / tn, 1.16 / (tn * asp)), px = view.h || 720, side = asp >= 1.45, low = px < 520;
     const key = (c, el, o) => { // o: ui = pixels taken by text below, hw/hh = largest half width and height on screen
-      const e = (el * Math.PI) / 180, top = tall ? 84 : low ? 10 : 46, free = (px - (o.ui || 0) - top) / px, hh = o.ui ? free * 0.95 : o.hh || 0.84;
+      const e = (el * Math.PI) / 180, top = tall ? 84 : low ? 10 : 46, free = Math.max(0.14, (px - (o.ui || 0) - top) / px), hh = o.ui ? free * 0.95 : o.hh || 0.84;
       return { c, pos: [el, Math.max(1 / (tn * asp * o.hw) + 0.8 * Math.cos(e), (Math.sin(e) * 1.05) / (tn * hh)) * (o.k || 1), 0], at: [0, 0, 0], fov, sx: o.sx || 0, sh: o.ui ? 1 - (2 * top) / px - free : 0 };
     };
-    const talk = side ? { hw: 0.5, sx: -0.28 } : { hw: 0.86, ui: tall ? 250 : 220 }, play = { hw: tall ? 0.9 : 0.66, ui: tall ? 326 : low ? 156 : 236 }, sign = side ? { hw: 0.5, sx: -0.27, hh: 0.88 } : { hw: 0.9, ui: tall ? 290 : 270 };
+    const talk = side ? { hw: 0.5, sx: -0.28 } : { hw: 0.86, ui: room('#buhra .say', tall ? 250 : 220) }, play = { hw: tall ? 0.9 : 0.66, ui: room('#buhra .do', tall ? 326 : low ? 156 : 236) }, sign = side ? { hw: 0.5, sx: -0.27, hh: 0.88 } : { hw: 0.9, ui: view.sign };
     rig.plate = new AZ.Rig([
       key(3.95, 70, Object.assign({}, talk, { k: 1.3, sx: 0 })), key(4.14, side ? 46 : 50, talk), key(4.31, side ? 47 : 51, talk), key(4.40, 52, play), key(4.92, 56, play),
       key(5.08, 66, sign), key(5.83, 70, sign), { c: 5.95, pos: [90, Dt, 0], at: [0, 0, 0], fov },
@@ -184,6 +189,7 @@
   const name = (app.shamsa = { s: null, blend: 0, kick: 0, heap: true });
   function plateStep(dt, c) {
     const t = tone, n = name;
+    if (Math.abs(view.need - view.sign) > 0.5) { view.sign += (view.need - view.sign) * M.damp(6, dt); if (Math.abs(view.need - view.sign) < 1) view.sign = view.need; rigs(view.asp, true); }
     if (!t.pours) { plate.pour(); t.pours = 1; t.on = -1.0; }
     t.on += dt;
     if (!t.mine && !t.mic && c > 4.3 && c < 5) { t.t += dt; if (t.t > 6.5) { t.t = 0; t.k = (t.k + 1) % DEMO.length; t.goal = DEMO[t.k]; } }
@@ -218,13 +224,13 @@
   function drawDawn(c, target) {
     const d = dawn, sel = c < 6.5 ? M.mix(-5.5, 0.4, M.smooth(6.08, 6.5, c)) : c < 7 ? M.mix(0.4, 4.6, (c - 6.5) * 2) : M.mix(4.6, 9.5, M.smooth(7, 8, c) * 0.9 + 0.1 * (c - 7));
     const env = AZ.envDawn(sel, view.tall ? M.mix(-28, -10, M.smooth(6.75, 7.15, c)) : -26);
-    const gone = M.smooth(7.06, 7.46, c), size = q.tier > 1 ? 1024 : q.tier ? 768 : 512;
-    if (!d.heap) { d.heap = AZ.target(size, size, 'rgba16f'); d.rel = AZ.target(size, size, 'rgba16f', { mip: true }); }
-    if (name.heap || Math.abs(gone - d.gone) > 0.0015) { ros.bakeHeap(name.s, d.HALF / d.R, { width: 0.0235, gone, wind: env.wind }, d.heap); d.gone = gone; name.heap = false; d.lit = null; }
-    if (!d.lit || M.len(M.sub(env.keyDir, d.lit)) > 4e-4) { desert.bakePatchRelief(d.heap, d.HALF, 0.62, env, app.time, 2.6, d.rel); d.lit = env.keyDir.slice(); }
+    const gone = M.smooth(7.06, 7.46, c), S = d.sheet || (d.sheet = ros.sheet(q.tier > 1 ? 2048 : q.tier ? 1280 : 768, d.HALF / d.R));
+    if (name.heap) { ros.draw(S, name.s); name.heap = false; d.gone = -1; }
+    if (Math.abs(gone - d.gone) > 0.0015) { ros.blow(S, gone, env.wind); d.gone = gone; d.lit = null; }
+    if (!d.lit || M.len(M.sub(env.keyDir, d.lit)) > 4e-4) { desert.bakePatchRelief(S.heap, d.HALF, 0.62, env, S.rel); d.lit = env.keyDir.slice(); }
     env.dust = M.mix(0.25, 0.95, M.smooth(7.02, 7.2, c) * (1 - 0.55 * M.smooth(7.5, 7.8, c)));
     cam = camOf(rig.dawn, c, 0.9 * M.smooth(6.12, 6.5, c));
-    desert.render(cam, env, app.time, { scene: 'dawn', target: post.ms, patch: { rect: [0, 0, d.HALF, 0], relief: d.rel, height: d.heap, amp: 0.62 } });
+    desert.render(cam, env, app.time, { scene: 'dawn', target: post.ms, patch: { rect: [0, 0, d.HALF, 0], relief: S.rel, height: S.heap, amp: 0.62 } });
     post.ms.resolve(target);
     d.sel = sel;
   }
@@ -250,6 +256,7 @@
     }
     g = Object.assign({}, g); g.fade = app.fade == null ? 1 : app.fade;
     post.final(w[0] === w[1] ? post.a : post.c, g, app.time, target || null);
+    view.cam = cam;
   }
 
   let last = 0, raf = 0, slow = [], calmT = 0;
@@ -285,15 +292,19 @@
   }
   function run(v) { cancelAnimationFrame(raf); if (v) { last = performance.now(); raf = requestAnimationFrame((t) => { last = t; frame(t); }); } }
 
+  let turnT = 0;
   function size(force) {
     const w = cv.clientWidth, h = cv.clientHeight, dpr = Math.min(W.devicePixelRatio || 1, 2);
     if (!force && w === view.w && h === view.h && dpr === view.dpr) return;
-    const turned = view.w && Math.abs(w / h - view.asp) > 0.02;
+    // a phone's address bar changes the height alone, and that must not wipe the slope
+    const first = !view.asp, turned = !first && Math.abs(w / h - view.asp) > (w === view.w ? 0.3 * view.asp : 0.02);
     view.w = w; view.h = h; view.dpr = dpr;
     const k = Math.min(1, Math.sqrt(q.budget / (w * h * dpr * dpr))) * app.scale;
     cv.width = Math.max(64, Math.round(w * dpr * k)); cv.height = Math.max(64, Math.round(h * dpr * k));
     post.resize(cv.width, cv.height);
-    if (!view.asp || turned) { rigs(w / h); bakeWord(); if (turned) freshSlope(); }
+    if (first || turned || Math.abs(h - view.rh) > 24) { rigs(w / h); view.rh = h; }
+    if (first) bakeWord();
+    else if (turned) { clearTimeout(turnT); turnT = setTimeout(() => { bakeWord(); freshSlope(); }, 260); } // a new shape of screen: the hand writes again
   }
 
   /* ----------------------------------------------------------------- sound */
@@ -435,6 +446,7 @@
     s.letters.forEach((l) => { const li = D.createElement('li'), b = D.createElement('b'); b.textContent = l.ch; li.append(b, ar(l.value)); letters.appendChild(li); });
     sum.innerHTML = `مجموعه <b>${ar(s.total)}</b>. شمسةٌ من ${ar(s.n)} ${s.n > 10 ? 'ضلعًا' : 'أضلاع'}، ولحنها من مقام <b>${s.maqam.name}</b>.`;
     $$('.nm').forEach((e) => (e.textContent = app.name));
+    formRoom();
     if (!quiet) store.set('azif.name', app.name);
     return true;
   }
@@ -455,7 +467,7 @@
   $('form.name').addEventListener('live', () => { if (!name.sung) { name.sung = true; singT = setTimeout(singName, 1300); } });
 
   // keep the field above an on-screen keyboard
-  if (W.visualViewport) W.visualViewport.addEventListener('resize', () => { const v = W.visualViewport, k = Math.max(0, W.innerHeight - v.height - v.offsetTop); D.documentElement.style.setProperty('--kb', (v.scale > 1.05 || k < 120 ? 0 : k) + 'px'); });
+  if (W.visualViewport) W.visualViewport.addEventListener('resize', () => { const v = W.visualViewport, k = Math.max(0, W.innerHeight - v.height - v.offsetTop); D.documentElement.style.setProperty('--kb', (v.scale > 1.05 || k < 120 ? 0 : k) + 'px'); if (app.ready) formRoom(); });
 
   /* sound switch, endings */
   const snd = $('#snd');
@@ -479,7 +491,7 @@
     try {
       run(false);
       const blob = await AZ.poster({ desert, post, ros, dawn, name: app.name, shamsa: name.s });
-      name.heap = true; size(true); run(true);
+      size(true); run(true);
       if (file) URL.revokeObjectURL(file.url); file = { blob, url: URL.createObjectURL(blob), name: 'azif.jpg' };
       shot.src = file.url; shot.alt = 'شمسة ' + app.name + ' منقوشةً في الرمل عند الفجر'; note.textContent = ''; card.showModal();
     } catch (e) { console.error(e); size(true); run(true); }

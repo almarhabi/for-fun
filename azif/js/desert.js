@@ -128,7 +128,15 @@ float glint(vec2 q,vec3 N,vec3 V,vec3 L){vec2 c=floor(q);vec3 r=h32(c);vec3 n=no
 float glitter(vec2 p,float px,vec3 N,vec3 V,vec3 L){
   float l=max(log2(px*1.25/.004),0.),a=floor(l),f=l-a;
   return mix(glint(p/(.004*exp2(a)),N,V,L),glint(p/(.004*exp2(a+1.))+.37,N,V,L),f);}
+// The light map up close: a cubic B-spline in four taps, blended into ordinary mipmaps further away.
+vec4 reliefAt(vec2 u,vec2 fw){vec2 s=vec2(textureSize(uRelief,0));float e=max(fw.x*s.x,fw.y*s.y),k=smoothstep(1.5,.75,e);
+  vec4 a=textureLod(uRelief,u,max(log2(max(e,1e-4)),0.));if(k<=0.)return a;
+  vec2 p=u*s-.5,f=fract(p);p-=f;vec2 q=1.-f,w0=q*q*q/6.,w1=(4.-6.*f*f+3.*f*f*f)/6.,w3=f*f*f/6.,w2=1.-w0-w1-w3;
+  vec2 g0=w0+w1,g1=w2+w3,h0=(p-.5+w1/g0)/s,h1=(p+1.5+w3/g1)/s;
+  vec4 b=g0.y*(g0.x*textureLod(uRelief,h0,0.)+g1.x*textureLod(uRelief,vec2(h1.x,h0.y),0.))+g1.y*(g0.x*textureLod(uRelief,vec2(h0.x,h1.y),0.)+g1.x*textureLod(uRelief,h1,0.));
+  return mix(a,b,k);}
 void main(){
+  vec2 fR=fwidth(vR);
   if(uKind==0&&uReliefOn>.5&&all(greaterThan(vR,vec2(.012)))&&all(lessThan(vR,vec2(.988))))discard;
   vec3 V=uCam-vP;float dist=length(V);V/=dist;
   vec3 Ng=normalize(vN),N=Ng;
@@ -150,7 +158,7 @@ void main(){
   N=normalize(N-vec3(sw.x+gj.x,0.,sw.y+gj.y)-vT*(str2-str)*slip*.42);
   float sh=1.,cav=1.,fresh=0.;
   if(uReliefOn>.5&&vR.x>0.&&vR.y>0.&&vR.x<1.&&vR.y<1.){
-    vec4 r=texture(uRelief,vR);vec2 ed=smoothstep(vec2(0.),vec2(.03),vR)*smoothstep(vec2(1.),vec2(.97),vR);float e=ed.x*ed.y;
+    vec4 r=reliefAt(vR,fR);vec2 ed=smoothstep(vec2(0.),vec2(.03),vR)*smoothstep(vec2(1.),vec2(.97),vR);float e=ed.x*ed.y;
     N=normalize(N-(vT*r.x+vB*r.y)*e);sh*=mix(1.,r.z,e);cav=mix(1.,clamp(1.+r.w*1.1,.45,1.25),e);
   }
   float rnd=ign(gl_FragCoord.xy);
@@ -331,13 +339,13 @@ void main(){
 
   // Slopes, cavity and short-range shadows of the relief, for the lighting pass.
   const RELIEF_FS = G.noise + `
-in vec2 vUv;out vec4 o;uniform sampler2D uS;uniform vec2 uPx,uCell;uniform vec3 uLoc;uniform float uAmp,uTime,uRoll,uReach;
+in vec2 vUv;out vec4 o;uniform sampler2D uS;uniform vec2 uPx,uCell;uniform vec3 uLoc;uniform float uAmp,uTime,uRoll,uReach,uNear;
 float H(vec2 u){vec4 t=texture(uS,u);return (t.r+t.g*uRoll)*uAmp;}
 void main(){
-  vec2 dx=vec2(uPx.x,0.),dy=vec2(0.,uPx.y);float c=H(vUv);
-  float l=H(vUv-dx),r=H(vUv+dx),u=H(vUv-dy),d=H(vUv+dy);
-  vec2 g=vec2(r-l,d-u)/(2.*uCell);
-  float av=0.;for(int i=0;i<8;i++){float a=float(i)*.785398;av+=H(vUv+vec2(cos(a),sin(a))*uPx*(i%2==0?6.:13.));}
+  // each slope is averaged across its own direction, so single-texel teeth cancel out
+  vec2 a=uPx*vec2(1.,.5),b=uPx*vec2(.5,1.);vec2 m1=vec2(1.,-1.);float c=H(vUv);
+  vec2 g=vec2(H(vUv+a)+H(vUv+a*m1)-H(vUv-a)-H(vUv-a*m1),H(vUv+b)+H(vUv-b*m1)-H(vUv-b)-H(vUv+b*m1))/(4.*uCell);
+  float av=0.;for(int i=0;i<8;i++){float a=float(i)*.785398;av+=H(vUv+vec2(cos(a),sin(a))*uPx*uNear*(i%2==0?6.:13.));}
   float cav=c-av/8.;
   vec2 dir=uLoc.xy/max(length(uLoc.xy),1e-4);float tn=uLoc.z/max(length(uLoc.xy),1e-4);
   float s=1.,st=uPx.x*uReach;float jit=h21(gl_FragCoord.xy)*.7+.3;float t=0.;
@@ -545,14 +553,14 @@ void main(){
       this.lit = L.slice();
       AZ.pass(this.pr.relief, {
         uS: this.sim.read, uPx: [1 / this.simW, 1 / this.simH], uCell: [this.size[0] / this.simW, this.size[1] / this.simH / COS_R],
-        uLoc: [M.dot(L, T), M.dot(L, D), Math.max(M.dot(L, N), 0.05)], uAmp: 1, uTime: time, uRoll: 1.9, uReach: 1.5 * this.simW / 1024,
+        uLoc: [M.dot(L, T), M.dot(L, D), Math.max(M.dot(L, N), 0.05)], uAmp: 1, uTime: time, uRoll: 1.9, uReach: 1.5 * this.simW / 1024, uNear: this.simW / 896,
       }, this.relief);
       this.relief.mips();
     }
 
-    bakePatchRelief(heap, half, amp, env, time, reach, target) {
+    bakePatchRelief(heap, half, amp, env, target) {
       const L = env.keyDir, c = (2 * half) / heap.w;
-      AZ.pass(this.pr.relief, { uS: heap, uPx: [1 / heap.w, 1 / heap.h], uCell: [c, c], uLoc: [L[0], L[2], Math.max(L[1], 0.012)], uAmp: amp, uTime: time, uRoll: 0, uReach: reach * heap.w / 1024 }, target);
+      AZ.pass(this.pr.relief, { uS: heap, uPx: [1 / heap.w, 1 / heap.h], uCell: [c, c], uLoc: [L[0], L[2], Math.max(L[1], 0.012)], uAmp: amp, uTime: 0, uRoll: 0, uReach: 2.6 * heap.w / 1024, uNear: heap.w / 896 }, target);
       target.mips();
     }
 
