@@ -32,7 +32,7 @@ void main(){
   vec2 mid=(o+.5)/uN,y=(o+e)/uN,x=y+moves(y);int id=idAt(mid+moves(mid));float k,s;vec2 p=land(id,x,y,uF,k,s);
   vX=x;vY=y;vA=s;vK=k;vD=(p-uPose.xy)*.35+(y-x);gl_Position=vec4((p-uAim)/uSide*2.,0.,1.);
 }`;
-  const LIGHT_FS = INK.SHARP + `in vec2 vX,vD,vY;flat in float vA,vK;out vec4 o;uniform vec2 uPx;uniform float uBirdOnly;void main(){float l=gather(vX,vY,uPx)*vA;float b=smoothstep(.45,1.6,texture(uPic,vY).r);l*=mix(1.,b,vK);o=vec4(l,l*vD,0.);}`;
+  const LIGHT_FS = INK.SHARP + `in vec2 vX,vD,vY;flat in float vA,vK;out vec4 o;uniform vec2 uPx;uniform float uGain;void main(){float l=gather(vX,vY,uPx)*vA;float b=smoothstep(.45,1.6,texture(uPic,vY).r);l*=mix(1.,b*uGain,vK);o=vec4(l,l*vD,0.);}`;
 
   // the shadow of every shard: plain sunlight that no longer reaches the wall
   const COVER_VS = SHARD + `layout(location=0) in vec4 aP;layout(location=1) in vec4 aN;uniform vec2 uAim;uniform float uSide;void main(){int id=int(aP.w+.5);vec4 b=sh(id,1),m=sh(id,2);vec2 l=aP.xy,p=b.xy+vec2(m.x*l.x+m.z*l.y,m.y*l.x+m.w*l.y);gl_Position=aN.w>.5?vec4(2.,2.,0.,1.):vec4((p-uAim)/uSide*2.,0.,1.);}`;
@@ -116,12 +116,12 @@ void main(){
     /* Everything is a function of T, seconds since the blow, so time can also run back. at: beam of the pane's centre, d: its distance */
     pose(T, s, lean) {
       this.T = T; const sm = M.smooth, D = this.data, S = this.S, hit = this.hit, C = [s.at[0] + lean[0] * s.d, s.at[1] + lean[1] * s.d, s.d];
-      const fall = Math.max(0, T - 9.0), ord = [];
+      const fall = Math.max(0, T - 6.1), ord = [];
       this.crack = T < 0.9 ? 1.5 * Math.pow(T / 0.85, 1.6) : 9; this.wires = 1 - sm(0.9, 1.2, T);
       S.forEach((q, i) => {
         const [h0, h1, h2, h3] = q.h, dx = q.c[0] - hit[0], dy = q.c[1] - hit[1], r = Math.hypot(dx, dy) + 1e-4, on = Math.max(0, T - 0.95 - r * 0.35), g = 1 - Math.exp(-on * 1.15), small = 1 / (1 + 26 * q.area);
-        const nick = sm(0.12 + r * 0.9, 0.5 + r * 0.9, T), out = (0.10 + 0.30 * h0) * (0.6 + small) * g + 0.020 * on, f = Math.max(0, fall - 0.15 * h1), dn = 2.2 * f * f;
-        const ax = M.norm([dy / r + 0.7 * (h1 - 0.5), -dx / r + 0.7 * (h2 - 0.5), 0.9 * (h3 - 0.5)]), a = nick * 0.030 * (h0 - 0.5) * 2 + (0.35 + 1.5 * h2 * small) * g * (h3 > 0.5 ? 1 : -1) + 0.10 * (h1 - 0.5) * on + f * (h0 - 0.5) * 5, [U, V] = turn(ax, a);
+        const nick = sm(0.12 + r * 0.9, 0.5 + r * 0.9, T), out = (0.10 + 0.30 * h0) * (0.6 + small) * g + 0.020 * on, f = Math.max(0, fall - 0.9 * h1 - 0.5 * M.sat(0.5 + dy)), dn = 1.35 * f * f;
+        const ax = M.norm([dy / r + 0.7 * (h1 - 0.5), -dx / r + 0.7 * (h2 - 0.5), 0.9 * (h3 - 0.5)]), a = nick * 0.030 * (h0 - 0.5) * 2 + (0.35 + 1.5 * h2 * small) * g * (h3 > 0.5 ? 1 : -1) + 0.10 * (h1 - 0.5) * on + f * (h0 - 0.5) * 3.2, [U, V] = turn(ax, a);
         const T3 = [C[0] + q.c[0] + (dx / r) * out, C[1] + q.c[1] + (dy / r) * out * 0.9 - 0.012 * on - dn, C[2] + (h1 - 0.38) * 0.62 * g * (0.5 + small) + 0.02 * Math.sin(T * 0.9 + h0 * 6) * g];
         const k = sm(0, 1, M.sat((T - 2.5 - 0.9 * h3 - 0.5 * r) / 1.5)), z = T3[2]; ord.push([z, i]);
         const A = [U[0] - lean[0] * U[2], U[1] - lean[1] * U[2], V[0] - lean[0] * V[2], V[1] - lean[1] * V[2]];
@@ -130,17 +130,17 @@ void main(){
       this.order = ord.sort((a, b) => a[0] - b[0]).map((o) => o[1]); this.upload();
       // the bird: first it only breathes, then it beats, then it goes
       const go = Math.max(0, T - 5.6), beat = sm(3.4, 4.6, T), ph = 5.4 * Math.max(0, T - 3.4) + 0.5 * go, p = this.path(go, s);
-      this.flap = [ph, 1.02 * beat, 0.9 * beat, beat]; this.posey = p; this.gone = M.sat((T - 9.2) / 0.8);
+      this.flap = [ph, 1.02 * beat, 0.9 * beat, beat]; this.posey = p; this.gone = T > 9.6 ? 1 : 0;
       const wide = M.mix(2.3, 1.95 * p[3] / 1, sm(2.6, 4.4, T)); this.side = Math.max(1.5, wide); const f = sm(2.6, 4.4, T); this.aim = [M.mix(s.at[0], p[0], f), M.mix(s.at[1], p[1], f)];
-      this.free = sm(5.4, 6.6, T); this.pull = 1 - sm(5.4, 7.0, T);
+      this.free = sm(4.6, 6.2, T); this.pull = 1 - sm(5.6, 7.2, T); this.gain = M.mix(1, 0.34, sm(3.0, 5.2, T)); this.dim = 1 - 0.80 * sm(3.6, 6.4, T);
     }
     path(t, s) { // up and to the left, over the corner and along the coral wall
-      const u = t * 0.62, x = -0.10 * u - 0.36 * u * u * (1 + 0.02 * u), y = 0.05 * Math.sin(t * 5.4 + 1) * M.sat(t) * 0.35 + 0.16 * u + 0.10 * u * u; return [s.at[0] + x, s.at[1] + y, 0.62 * M.smooth(0, 2.4, t), 1 + 0.16 * u];
+      const u = t * 0.66, x = -0.10 * u - 0.36 * u * u * (1 + 0.02 * u), y = 0.05 * Math.sin(t * 5.4 + 1) * M.sat(t) * 0.35 + 0.20 * u + 0.085 * u * u; return [s.at[0] + x, s.at[1] + y, 0.62 * M.smooth(0, 2.4, t), 1.06 + 0.16 * u];
     }
     prepare(u, glass, s, room) {
       const c = this.map, gl = INK.gl, n = this.q.tier > 1 ? 384 : 256;
       this.pose(this.T, s, room.lean);
-      const b = (this.u = Object.assign({ uSh: this.tex, uId: this.ids, uBird: this.bird, uFlap: this.flap, uPose: this.posey, uF: s.focus, uPull: this.pull }, glass.u));
+      const b = (this.u = Object.assign({ uSh: this.tex, uId: this.ids, uBird: this.bird, uFlap: this.flap, uPose: this.posey, uF: s.focus, uPull: this.pull, uGain: this.gain }, glass.u));
       if (!this.idsDrawn) { this.geometry(this.pr.id, b, { target: this.ids, clear: [0, 0, 0, 1] }); this.idsDrawn = true; }
       gl.colorMask(false, false, false, true); this.geometry(this.pr.cover, Object.assign({ uAim: this.aim, uSide: this.side }, b), { target: c, clear: [0, 0, 0, 0] });
       gl.colorMask(true, true, true, false); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);

@@ -29,7 +29,7 @@ void main(){float d=9.;vec2 p=vUv;
 
   /* ------------------------------------------------- light and walls, shared */
   const ROOM = (INK.ROOM = NOISE + `
-uniform vec3 uSun,uSunC,uSkyC;uniform vec4 uPane,uWin,uMap;uniform float uOpen,uX0,uY0,uTime,uAmb,uDisp;uniform vec2 uAim;uniform sampler2D uCau,uLeaf,uPlas;
+uniform vec3 uSun,uSunC,uSkyC;uniform vec4 uPane,uWin,uMap;uniform float uOpen,uX0,uY0,uTime,uAmb,uDisp,uDim;uniform vec2 uAim;uniform sampler2D uCau,uLeaf,uPlas;
 mat2 rot(float a){float c=cos(a),s=sin(a);return mat2(c,s,-s,c);}
 float frond(vec2 q,vec2 o,float a,float s,float lod){vec2 u=rot(-a)*(q-o)/s;u.y+=.5;return any(lessThan(min(u,1.-u),vec2(0.)))?0.:textureLod(uLeaf,u,lod).r;}
 float window(vec2 q){ // an arcade: tall arches, softened by the size of the sun, with palms moving in front of them
@@ -44,11 +44,11 @@ float window(vec2 q){ // an arcade: tall arches, softened by the size of the sun
 // all the light that travels along the beam q
 vec3 beam(vec2 q){
   float w=window(q);vec2 u=rot(-uMap.w)*(q-uAim)/uMap.x;
-  if(uMap.y<.001||max(abs(u.x),abs(u.y))>.5)return vec3(w);
+  if(uMap.y<.001||max(abs(u.x),abs(u.y))>.5)return vec3(w*uDim);
   u+=.5;vec4 c=texture(uCau,u);vec2 d=c.yz/max(c.x,.03)*uDisp;d*=min(1.,.035/max(length(d),1e-5));d/=uMap.x;
   float r=texture(uCau,u+d).x,s=texture(uCau,u+d*.5).x,g=texture(uCau,u-d*.5).x,v=texture(uCau,u-d).x;
   vec3 k=vec3(.50*r+.35*s+.15*c.x,.30*s+.45*c.x+.25*g,.15*c.x+.40*g+.45*v);
-  return w*max(1.-c.a*uMap.y,0.)+k*uMap.y*mix(w,1.,uMap.z);}
+  return w*uDim*max(1.-c.a*uMap.y,0.)+k*uMap.y*mix(w*uDim,1.,uMap.z);}
 vec3 lin(vec3 c){return c*c*(c*.305306011+.682171111)+c*.012522878;}
 vec3 room(vec3 ro,vec3 rd){
   float t=1e9;int w=-1;float a=-ro.z/rd.z;if(rd.z<0.&&a>0.){t=a;w=0;}
@@ -177,8 +177,8 @@ void main(){
     uniforms(cam, s) {
       const f = s.fly;
       const d = s.d, at = [s.at[0] + this.lean[0] * d, s.at[1] + this.lean[1] * d, d];
-      return { uEye: cam.pos, uIVP: cam.ivp, uVP: cam.vp, uSun: this.sun, uSunC: s.sunC, uSkyC: s.skyC, uPane: [s.at[0], s.at[1], d, s.ang], uWin: s.win, uAim: f ? f.aim : s.at, uMap: f ? [f.side, 1, f.free, 0] : [this.side, s.pane, 0, s.ang], uOpen: s.open, uX0: s.x0, uY0: s.y0, uTime: s.time % 2000, uAmb: s.amb, uDisp: s.disp == null ? 0.05 : s.disp,
-        uCau: f ? f.map : this.cau, uLeaf: this.frond, uPlas: this.plaster, uAt: at, uAng: s.ang, uThick: 0.045, uF: s.focus, uFace: 1, uFlat: this.flat, uRes: [cam.w, cam.h], uT: d / s.focus, uAlpha: 1 };
+      return { uEye: cam.pos, uIVP: cam.ivp, uVP: cam.vp, uSun: this.sun, uSunC: s.sunC, uSkyC: s.skyC, uPane: [s.at[0], s.at[1], d, s.ang], uWin: s.win, uAim: f ? f.aim : s.at, uMap: f ? [f.side, 1, f.free, 0] : [this.side, s.pane, 0, s.ang], uOpen: s.open, uX0: s.x0, uY0: s.y0, uTime: s.time % 2000, uAmb: s.amb, uDisp: s.disp == null ? 0.05 : s.disp, uDim: s.dim == null ? 1 : s.dim,
+        uCau: f ? f.map : this.cau, uLeaf: this.frond, uPlas: this.plaster, uAt: at, uAng: s.ang, uThick: 0.034, uF: s.focus, uFace: 1, uFlat: this.flat, uRes: [cam.w, cam.h], uT: d / s.focus, uAlpha: 1 };
     }
     render(cam, glass, s, post, dst) {
       this.light(glass, s.d / s.focus, (s.soft == null ? 0.0016 : s.soft) * Math.max(0.35, s.d / s.focus));
