@@ -22,7 +22,8 @@
   /* ------------------------------------------------------ the page as a path */
   const CH = $$('.ch'), N = CH.length, tops = [], highs = [], REST = [0.02, 0.07, 0.05, 0.10, 0.14, 0.5, 0.16];
   CH.forEach((s) => (s.style.height = s.dataset.h + 'svh'));
-  function measure() { CH.forEach((s, i) => { tops[i] = s.offsetTop; highs[i] = s.offsetHeight; }); app.foot = $('#about').offsetTop; }
+  // the last chapter is over when the notes come into sight, so that the eyes are closed by then
+  function measure() { CH.forEach((s, i) => { tops[i] = s.offsetTop; highs[i] = s.offsetHeight; }); app.foot = $('#about').offsetTop; highs[N - 1] = app.foot - tops[N - 1] - W.innerHeight; }
   function readC() { const y = W.scrollY; for (let i = 0; i < N; i++) if (y < tops[i] + highs[i] || i === N - 1) return i + M.sat((y - tops[i]) / highs[i]); return 0; }
   function goTo(c, smooth) { const i = Math.min(N - 1, Math.floor(c)); W.scrollTo({ top: tops[i] + (c - i) * highs[i] + 1, behavior: smooth && !calm.matches ? 'smooth' : 'auto' }); }
 
@@ -67,7 +68,7 @@
       shown = i; lit.forEach((e, k) => e.classList.toggle('lit', k <= i)); links.forEach((a, k) => (k === i ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current')));
       const h = $('#here'); h.classList.add('swap'); clearTimeout(hereT); hereT = setTimeout(() => { h.textContent = CH[i].dataset.name; h.classList.remove('swap'); }, 380);
     }
-    B.classList.toggle('white', app.entered && ((c > 0.945 && c < 1.50) || (!story.wide && c > 5.02 && c < 5.97)));
+    B.classList.toggle('white', app.entered && ((c > 0.915 && c < 1.50) || (!story.wide && c > 5.02 && c < 5.97)));
     B.classList.toggle('late', late);
   }
 
@@ -80,7 +81,7 @@
     app.time += dt; app.goal = readC(); const far = Math.abs(app.goal - app.C); app.C = calm.matches ? app.goal : app.C + (app.goal - app.C) * M.damp(far > 1.2 ? 9 : 5.2, dt); if (Math.abs(app.goal - app.C) < 0.0004) app.C = app.goal;
     const c = app.C; pageState(c); lids(dt, c); where = story.step(dt, c);
     if (W.scrollY < app.foot + 60) { story.draw(c, where); figures(c); }
-    const v = where[0] !== where[1] && where[3] && !story.still ? Math.abs(where[2] * 2 - 1).toFixed(2) : '1'; if (v !== veil) hud.style.setProperty('--veil', (veil = v)); // the shade behind the buttons goes when the screen is white
+    const v = ((where[0] !== where[1] && where[3] && !story.still ? Math.abs(where[2] * 2 - 1) : 1) * eyes.lid).toFixed(2); if (v !== veil) hud.style.setProperty('--veil', (veil = v)); // the shade behind the buttons goes when the screen is white or the eyes are closed
     sing(c, dt); show(dt);
   }
   /* The visitor's own eyelids: they open at the beginning, with a flutter, and close at the end. */
@@ -105,8 +106,11 @@
   function size(force) {
     const w = cv.clientWidth, h = cv.clientHeight, dpr = Math.min(W.devicePixelRatio || 1, 2); if (!force && w === view.w && h === view.h && dpr === view.dpr) return;
     Object.assign(view, { w, h, dpr }); const k = Math.min(1, Math.sqrt(q.budget / (w * h * dpr * dpr))) * app.scale;
-    cv.width = Math.max(64, Math.round(w * dpr * k)); cv.height = Math.max(64, Math.round(h * dpr * k)); story.cssW = w; story.cssH = h; bench(true); story.size(cv.width, cv.height); fig.size(w, h); bench();
+    cv.width = Math.max(64, Math.round(w * dpr * k)); cv.height = Math.max(64, Math.round(h * dpr * k)); story.cssW = w; story.cssH = h; story.words = { pool: ink('#maa .corner p', w, h), eye: ink('#ayn .mid p', w, h) }; bench(true); story.size(cv.width, cv.height); fig.size(w, h); bench();
   }
+
+  /* the ground that some words cover together: left, top, right, in -1..1 with y up */
+  function ink(sel, w, h) { let l = w, t = h, r = 0; for (const e of $$(sel)) { const b = e.getBoundingClientRect(); if (!b.width) continue; l = Math.min(l, b.left); t = Math.min(t, b.top); r = Math.max(r, b.right); } return t < h ? [(l / w) * 2 - 1, 1 - (t / h) * 2, (r / w) * 2 - 1] : null; }
 
   /* --------------------------------------------------------------- your pane */
   const ask = $('#ask'), box = $('#bench');
@@ -141,9 +145,9 @@
   async function give(file, tell) {
     try {
       const d = dls || (await Promise.race([files, wait(2500)]));
-      if (d) { await d.save({ filename: file.name, data: file.blob }); tell('حُفظ.'); return; }
+      if (d) { await d.save({ filename: file.name, data: file.blob }); tell('حُفظ.', true); return; }
     } catch (e) { if (e && e.code === 'declined') { tell(''); return; } if (e && e.code === 'rate_limited') { tell('انتظر لحظة ثم أعد المحاولة.'); return; } }
-    const u = file.url || URL.createObjectURL(file.blob), a = D.createElement('a'); a.href = u; a.download = file.name; a.click(); tell('');
+    const u = file.url || URL.createObjectURL(file.blob), a = D.createElement('a'); a.href = u; a.download = file.name; a.click(); if (!file.url) setTimeout(() => URL.revokeObjectURL(u), 60000); tell('', true);
   }
   const busy = async (b, t, f) => { if (!app.ready || b.disabled) return; const w = b.textContent; b.disabled = true; b.textContent = t; await wait(40); try { await f(); } catch (e) { console.error(e); say('لم ينجح الحفظ. أعد المحاولة.', 4000); } b.disabled = false; b.textContent = w; };
   $('#keep').addEventListener('click', (e) => busy(e.currentTarget, 'لحظة…', async () => {
@@ -152,7 +156,7 @@
   }));
   $('#dl').addEventListener('click', () => pic && give(pic, (t) => (note.textContent = t || (W.matchMedia('(pointer: coarse)').matches ? 'إن لم يبدأ التنزيل، اضغط على الصورة مطوّلًا لحفظها.' : 'إن لم يبدأ التنزيل، اضغط على الصورة بالزر الأيمن لحفظها.'))));
   $('#shut').addEventListener('click', () => card.close());
-  $('#mould').addEventListener('click', (e) => busy(e.currentTarget, 'يُحسب اللوح…', async () => { const f = await yours.mould(); await give(f, (t) => say(t ? 'حُفظ ملف STL: لوح عرضه ١٠ سم، يرسم صورته على بعد ٢٥ سم.' : '', 9000)); }));
+  $('#mould').addEventListener('click', (e) => busy(e.currentTarget, 'يُحسب اللوح…', async () => { const f = await yours.mould(); await give(f, (t, ok) => say(ok ? 'ملف STL: لوح عرضه ١٠ سم، يلقي صورته على بعد ٢٥ سم.' : t, 9000)); }));
 
   /* --------------------------------------------------------------- the hand */
   const pad = $('#pad'), touch = $('#touch'); let start = null;
@@ -231,7 +235,7 @@
     cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); run(false); }); cv.addEventListener('webglcontextrestored', () => { if (app.entered) remember(); W.location.reload(); });
     prog(0.05); maker = app.maker = new INK.Maker('js/solver.js'); await wait(20);
     const tn = q.tier > 1 ? 512 : 256, title = bytes('title.bin').then((b) => maker.ask({ p: P.cast(fit2(P.unpack(b, 262144), tn), tn, { floor: 0.10, reach: 0.085 }), w: tn, h: tn, plan: plan(tn) }));
-    story = app.story = new INK.Story(q); story.still = calm.matches; fig = new INK.LabFigure($('#fig')); yours = app.yours = new INK.Yours(story, maker);
+    story = app.story = new INK.Story(q); story.still = calm.matches; fig = new INK.LabFigure($('#fig')); yours = app.yours = new INK.Yours(story, maker); yours.sing = (y, v) => app.sound.bow(y, v);
     const all = INK.programs, t0 = performance.now(); for (;;) { const n = all.filter((p) => p.compiled).length; prog(0.08 + (0.5 * n) / all.length); if (n === all.length || performance.now() - t0 > 25000) break; await wait(40); } // shaders compile off the main thread where the browser allows it
     await Promise.race([Promise.all([['400 40px "Inkisar Pen"', 'ضوء'], ['300 20px "Inkisar Sans"', 'ضوء'], ['400 20px "Inkisar Sans"', 'ضوء']].map(([f, t]) => D.fonts.load(f, t).catch(() => {}))), wait(4000)]);
     story.bake(); prog(0.66); await wait(0); measure(); size(true); prog(0.72);

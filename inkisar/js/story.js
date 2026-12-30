@@ -27,7 +27,7 @@
     /* ------------------------------------------------ the shape of the screen */
     size(w, h) {
       const asp = (this.asp = w / h), wide = (this.wide = asp >= 1.3), post = this.post; post.resize(w, h); this.lab.resize(w, h); this.W = w; this.H = h;
-      const f0 = 33, tn = (f) => Math.tan((f * rad) / 2), B = (this.box = wide ? { x: -0.27, y: 0, w: 0.60, h: 0.84 } : { x: 0, y: 0.25, w: 0.92, h: 0.62 }), near = Math.max(0.5 / (tn(f0) * B.h), 0.5 / (tn(f0) * asp * B.w));
+      const f0 = 33, tn = (f) => Math.tan((f * rad) / 2), B = (this.box = wide ? { x: asp < 1.5 ? -0.32 : -0.27, y: 0, w: asp < 1.5 ? 0.52 : 0.60, h: 0.84 } : { x: 0, y: 0.25, w: 0.92, h: 0.62 }), near = Math.max(0.5 / (tn(f0) * B.h), 0.5 / (tn(f0) * asp * B.w));
       const S = [-this.pool.shift[0], -this.pool.shift[1]], sh = [B.x, B.y], P = INK.Path;
       // the pool: from the edge of the water to straight above it
       const tall = asp < 0.85, fp = wide ? 33 : 38, L = Math.max(wide ? 1.79 : 1.6, 0.936 / (2 * tn(fp) * asp)), dir = M.norm(tall ? [0, -0.36, 0.93] : [0, -0.76, 1.62]), at = [0, wide ? -0.02 : tall ? -0.06 : -0.04, 0], up = (k) => [at[0] + dir[0] * L * k, at[1] + dir[1] * L * k, dir[2] * L * k];
@@ -35,14 +35,21 @@
         { c: -1, pos: up(1), at, fov: fp, sh: [0, tall ? 0.10 : 0] }, { c: 0.60, pos: up(1), at, fov: fp, sh: [0, tall ? 0.10 : 0] }, { c: 0.72, pos: up(1.03), at, fov: fp, sh: [0, tall ? 0.10 : 0] },
         { c: 0.93, pos: [S[0], S[1], near], at: [S[0], S[1], 0], fov: f0, sh }, { c: 1.1, pos: [S[0], S[1], near], at: [S[0], S[1], 0], fov: f0, sh },
       ]);
-      this.pEye = { pos: up(wide ? 0.80 : tall ? 1.0 : 0.86), at: [0, 0.01, 0], fov: fp, sh: [0, wide ? 0.12 : tall ? 0.16 : 0.14] };
+      /* The words tell the scene where they stand (left, top, right, -1..1, y up): the shade of a wall lies under them, and the eye takes the room above */
+      const words = this.words || {}, wp = words.pool || (wide ? [0.45, -0.42, 0.9] : [-0.9, -0.44, 0.9]), we = words.eye || [-0.5, -0.5, 0.5], k2 = 2 * tn(fp), zone = (0.86 - we[1]) / 2, S2 = Math.max(0.38 / (0.66 * zone), 0.66 / (0.80 * asp)) / k2;
+      this.pEye = { pos: [dir[0] * S2, 0.01 + dir[1] * S2, dir[2] * S2], at: [0, 0.01, 0], fov: fp, sh: [0, (0.86 + we[1]) / 2 + 0.02] };
+      const under = (p, n, r, m) => { // where the sun enters the water that lights the tile seen behind the words
+        const cam = INK.camera(p.pos, p.at, p.fov, w, h, p.sh), D = this.pool.depth, s = this.pool.shift;
+        return Math.min(...[r[0], r[2]].map((x) => { const q = INK.hitZ(cam, x, r[1], 0) || [0, -2], v = INK.rayAt(cam, x, r[1]), a = v[0] / 1.333, b = v[1] / 1.333, k = D / Math.sqrt(1 - a * a - b * b); return (q[0] + a * k - s[0]) * n[0] + (q[1] + b * k - s[1]) * n[1]; })) - m;
+      };
+      const np = wide ? [0.42, -0.907] : tall ? [0.16, -0.987] : [0.30, -0.954]; this.shadeP = [...np, under(this.pPool.at(0), np, wp, 0.042), 0.05]; this.shadeE = [0, -1, under(this.pEye, [0, -1], we, 0.03), 0.05];
       this.pool.cover([-1, 0.72, 0.76, 0.80, 0.84, 0.88, 0.93].map((c) => { const p = this.pPool.at(c); return INK.camera(p.pos, p.at, p.fov, w, h, p.sh); }));
       // the room
-      const A = (this.at0 = [-0.1, -0.12]), l = this.room.lean, d0 = 0.035, c0 = [A[0] + l[0] * d0, A[1] + l[1] * d0, d0], z = [0, 0];
+      const nar = wide ? Math.max(0, 1.72 - asp) * 0.42 : 0, A = (this.at0 = [-0.1, -0.12]), l = this.room.lean, d0 = 0.035, c0 = [A[0] + l[0] * d0, A[1] + l[1] * d0, d0], z = [0, 0];
       this.pRoom = new P(wide ? [
         { c: 0.9, d: d0, rays: 0, pos: [c0[0], c0[1], d0 + near], at: c0, fov: f0, sh, ex: 0.42 }, { c: 1.24, d: d0, rays: 0, pos: [c0[0], c0[1], d0 + near], at: c0, fov: f0, sh, ex: 0.42 },
         { c: 1.56, d: 1.8, rays: 0.15, pos: [-0.50, 0.12, 4.30], at: [0.62, 0.06, 0], fov: 36, sh: [-0.22, 0], ex: 0.42 }, { c: 1.76, d: 1.8, rays: 0.25, pos: [-0.38, 0.14, 4.18], at: [0.60, 0.06, 0], fov: 36, sh: [-0.22, 0], ex: 0.42 },
-        { c: 1.88, d: 1.8, rays: 1, pos: [3.05, 0.50, 2.60], at: [-0.05, 0.10, 0.72], fov: 38, sh: z, ex: 0.28 }, { c: 1.97, d: 1.8, rays: 1, pos: [2.95, 0.52, 2.72], at: [-0.05, 0.10, 0.70], fov: 38, sh: z, ex: 0.28 },
+        { c: 1.88, d: 1.8, rays: 1, pos: [3.05, 0.50, 2.60], at: [-0.05, 0.10, 0.72], fov: 38, sh: [nar, 0], ex: 0.28 }, { c: 1.97, d: 1.8, rays: 1, pos: [2.95, 0.52, 2.72], at: [-0.05, 0.10, 0.70], fov: 38, sh: [nar, 0], ex: 0.28 },
         { c: 2.08, d: 1.8, rays: 1, pos: [1.75, 0.42, 3.45], at: [-0.45, 0.12, 0.30], fov: 41, sh: z, ex: 0.30 }, { c: 3.2, d: 1.8, rays: 1, pos: [1.75, 0.42, 3.45], at: [-0.45, 0.12, 0.30], fov: 41, sh: z, ex: 0.30 },
       ] : [
         { c: 0.9, d: d0, rays: 0, pos: [c0[0], c0[1], d0 + near], at: c0, fov: f0, sh, ex: 0.42 }, { c: 1.24, d: d0, rays: 0, pos: [c0[0], c0[1], d0 + near], at: c0, fov: f0, sh, ex: 0.42 },
@@ -70,11 +77,11 @@
     }
     drawPool(c, dst) {
       const p = this.pPool.at(c), cam = this.cameraOf(p, 0.012 * (1 - sm(0.70, 0.80, c))), out = sm(0.725, 0.845, c), w = this.w;
-      this.pool.render(cam, this.title, { target: dst, t: w.t * (1 - 0.985 * sm(0.835, 0.90, c)), amp: mix(1.55, 1, sm(0, 6, w.age)), calm: 1, wall: this.wall(1 - sm(0.90, 0.955, c)), glint: 1 - sm(0.80, 0.85, c), petals: 1 - sm(0.80, 0.92, c), keep: out > 0 ? [mix(1.5, -0.35, out), 0.02, sm(0.80, 0.86, c), sm(0.875, 0.95, c)] : null });
+      this.pool.render(cam, this.title, { target: dst, t: w.t * (1 - 0.985 * sm(0.835, 0.90, c)), amp: mix(1.55, 1, sm(0, 6, w.age)), calm: 1, wall: this.wall(sm(3.8, 5.6, w.age) * (1 - sm(0.90, 0.955, c))), glint: 1 - sm(0.80, 0.85, c), petals: 1 - sm(0.80, 0.92, c), keep: out > 0 ? [mix(1.5, -0.35, out), 0.02, sm(0.80, 0.86, c), sm(0.875, 0.95, c)] : null });
       return INK.grade({ exposure: mix(1, 0.60, sm(0.88, 0.96, c)) });
     }
     // the shade of a wall across one corner, where the words stand
-    wall(k) { const m = 1.2 * (1 - k); return this.wide ? [0.42, -0.907, 0.375 + m, 0.05] : this.asp < 0.85 ? [0.16, -0.987, 0.60 + m, 0.05] : [0.30, -0.954, 0.52 + m, 0.05]; }
+    wall(k) { const s = this.shadeP; return [s[0], s[1], s[2] + 1.2 * (1 - k), s[3]]; }
 
     /* ---------------------------------------------------------------- glass */
     base() { return Object.assign({ at: this.at0.slice(), d: 1.8, focus: 1.8, ang: 0, win: [0.05, 0.10, 1.12, 1.42], open: 1, amb: 1, dim: 1, rays: 1, motes: 1, pane: 1, x0: -2.05, y0: -1.55, time: this.time }, NOON); }
@@ -141,7 +148,7 @@
     }
 
     /* ----------------------------------------------------------- your own pane */
-    mineState() { return Object.assign(this.base(), LATE, { at: [0, 0], d: 1.2, focus: 1.2, rays: 0.3, motes: 0.7, win: this.wide ? [0, 0, 0.70, 0.80] : [0, 0.05, 1.12, 1.42], x0: -2.3 }); }
+    mineState() { return Object.assign(this.base(), LATE, { at: [0, 0], d: 1.2, focus: 1.2, rays: 0.3, motes: 0.7, bare: !this.wide, clear: 0.86, win: this.wide ? [0, 0, 0.70, 0.80] : [0, 0.05, 1.12, 1.42], x0: -2.3 }); }
     /* wide: the picture on the left and the pane beside it, so that the pane can hold the page's tools. tall: the picture alone, the tools below */
     minePose() {
       const f = 16, t = Math.tan((f * rad) / 2), a = this.asp, d = 1.2;
@@ -167,7 +174,7 @@
       const h = this.hand, g = this.gaze; g.t -= dt; if (h.idle < 4 && h.on) { g.x = h.x * 1.25; g.y = (h.y + 0.05) * 1.25; } else if (g.t < 0) { g.t = 1.2 + 2.2 * Math.random(); g.x = (Math.random() - 0.5) * 1.5; g.y = (Math.random() - 0.5) * 1.1; }
       this.eye.step(dt, g.x, g.y);
     }
-    drawEye(c, dst) { const cam = this.cameraOf(this.pEye, 0.012); this.pool.render(cam, this.eye.glass, { target: dst, t: this.eye.half ? 1 : 0, amp: 1, calm: 1, wall: this.wide ? [0, -1, 0.255, 0.05] : [0, -1, 0.30, 0.05] }); return INK.grade({ exposure: 1 }); }
+    drawEye(c, dst) { const cam = this.cameraOf(this.pEye, 0.012); this.pool.render(cam, this.eye.glass, { target: dst, t: this.eye.half ? 1 : 0, amp: 1, calm: 1, wall: this.shadeE }); return INK.grade({ exposure: 1 }); }
 
     /* ---------------------------------------------------------------- moments */
     where(c) { for (let i = 0; i < CUT.length; i++) { if (c < CUT[i][0]) return [i, i, 0, 0]; if (c < CUT[i][1]) return [i, i + 1, (c - CUT[i][0]) / (CUT[i][1] - CUT[i][0]), CUT[i][2]]; } return [5, 5, 0, 0]; }

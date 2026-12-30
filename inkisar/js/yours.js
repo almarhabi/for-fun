@@ -41,7 +41,7 @@
     pen(p, first) { // a reed pen: slow is thick, quick is thin
       const now = performance.now(), L = this.last, r = (v) => M.clamp(0.0215 - 0.010 * v, 0.0105, 0.0215);
       if (first || !L) { this.last = { p, t: now, r: 0.017 }; this.line(p, p, 0.017, 0.017); }
-      else { const d = Math.hypot(p[0] - L.p[0], p[1] - L.p[1]); if (d < 0.003) return; const v = d / Math.max(0.008, (now - L.t) / 1000), k = L.r + (r(v) - L.r) * 0.35; this.line(L.p, p, L.r, k); this.last = { p, t: now, r: k }; }
+      else { const d = Math.hypot(p[0] - L.p[0], p[1] - L.p[1]); if (d < 0.003) return; const v = d / Math.max(0.008, (now - L.t) / 1000), k = L.r + (r(v) - L.r) * 0.35; this.line(L.p, p, L.r, k); this.last = { p, t: now, r: k }; if (this.sing) this.sing(p[1], v); }
       this.how = 'draw'; this.f.want(this.wish(this.n), { live: true, fresh: !!first && !this.warm, rest: 10 }); this.warm = true;
     }
     wipe() { this.ink.fill(0); this.any = false; this.warm = false; this.last = null; this.how = 'draw'; this.f.want(new Float32Array(this.n * this.n).fill(1), { sec: 0.9 }); }
@@ -68,12 +68,12 @@
     /* a photograph of the wall, taken with the same light as the page */
     async snap() {
       const st = this.st, gl = INK.gl, W = st.q.tier > 1 ? 1440 : 1080, H = Math.round(W * 1.25), w0 = st.W, h0 = st.H; st.follow.finish(); st.post.resize(W, H);
-      const out = INK.target(W, H, 'rgba8'), s = Object.assign(st.mineState(), { win: [0.06, 0.04, 0.92, 1.24], rays: 0.55, motes: 0.8 }), cam = INK.camera([-0.78, 0.20, 5.4], [-0.78, 0.20, 0], 22, W, H, [-1.10, 0.02]);
+      const out = INK.target(W, H, 'rgba8'), s = Object.assign(st.mineState(), { bare: true, win: [0.06, 0.04, 0.92, 1.24], rays: 0.55, motes: 0.8 }), cam = INK.camera([-0.78, 0.20, 5.4], [-0.78, 0.20, 0], 21, W, H, [-1.06, 0.05]);
       st.room.render(cam, st.mine, s, st.post, st.post.a); st.post.final(st.post.a, INK.grade({ exposure: 0.42, grain: 0.02 }), 1.7, out);
       const px = new Uint8Array(W * H * 4); out.bind(); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, px); gl.bindFramebuffer(gl.FRAMEBUFFER, null); out.free(); st.post.resize(w0, h0);
       const c = P.canvas(W, H), x = c.getContext('2d'), im = x.createImageData(W, H); for (let j = 0; j < H; j++) im.data.set(px.subarray((H - 1 - j) * W * 4, (H - j) * W * 4), j * W * 4); for (let i = 3; i < im.data.length; i += 4) im.data[i] = 255; x.putImageData(im, 0, 0);
       const u = W / 1080; await D.fonts.load('60px "Inkisar Pen"', 'انكسار').catch(() => {});
-      x.direction = 'rtl'; x.textBaseline = 'alphabetic'; x.fillStyle = 'rgba(255,250,240,.94)'; x.shadowColor = 'rgba(30,30,44,.6)'; x.shadowBlur = 16 * u; x.textAlign = 'right'; x.font = `${68 * u}px "Inkisar Pen"`; x.fillText('انكسار', W - 64 * u, H - 74 * u); x.textAlign = 'left'; x.font = `${40 * u}px "Inkisar Pen"`; x.fillText('لم يُرسم. جمعه الضوء.', 64 * u, H - 78 * u);
+      x.direction = 'rtl'; x.textBaseline = 'alphabetic'; x.fillStyle = '#3a3540'; x.textAlign = 'right'; x.font = `${68 * u}px "Inkisar Pen"`; x.fillText('انكسار', W - 64 * u, H - 74 * u); x.textAlign = 'left'; x.font = `${40 * u}px "Inkisar Pen"`; x.fillText('لم يُرسم. جمعه الضوء.', 64 * u, H - 78 * u);
       return new Promise((ok) => c.toBlob((b) => ok(b), 'image/jpeg', 0.93));
     }
   };
