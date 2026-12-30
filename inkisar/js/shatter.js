@@ -132,7 +132,7 @@ void main(){
       const go = Math.max(0, T - 5.6), beat = sm(3.4, 4.6, T), ph = 5.4 * Math.max(0, T - 3.4) + 0.5 * go, p = this.path(go, s);
       this.flap = [ph, 1.02 * beat, 0.9 * beat, beat]; this.posey = p; this.gone = T > 9.6 ? 1 : 0;
       const wide = M.mix(2.3, 1.95 * p[3] / 1, sm(2.6, 4.4, T)); this.side = Math.max(1.5, wide); const f = sm(2.6, 4.4, T); this.aim = [M.mix(s.at[0], p[0], f), M.mix(s.at[1], p[1], f)];
-      this.free = sm(4.6, 6.2, T); this.pull = 1 - sm(5.6, 7.2, T); this.gain = M.mix(1, 0.34, sm(3.0, 5.2, T)); this.dim = 1 - 0.80 * sm(3.6, 6.4, T);
+      this.free = sm(4.6, 6.2, T); this.pull = 1 - sm(5.6, 7.2, T); this.gain = M.mix(M.mix(1, 0.34, sm(3.0, 5.2, T)), 0.72, sm(8.1, 9.2, T)); this.dim = (1 - 0.80 * sm(3.6, 6.4, T)) * (1 - 0.97 * sm(8.3, 10.2, T));
     }
     path(t, s) { // up and to the left, over the corner and along the coral wall
       const u = t * 0.66, x = -0.10 * u - 0.36 * u * u * (1 + 0.02 * u), y = 0.05 * Math.sin(t * 5.4 + 1) * M.sat(t) * 0.35 + 0.20 * u + 0.085 * u * u; return [s.at[0] + x, s.at[1] + y, 0.62 * M.smooth(0, 2.4, t), 1.06 + 0.16 * u];

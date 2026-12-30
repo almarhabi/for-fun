@@ -206,10 +206,10 @@ void main(){
       INK.pass(this.pr.tile, { uK: this.K }, t); t.texs.forEach((x) => { gl.bindTexture(gl.TEXTURE_2D, x.tex); gl.generateMipmap(gl.TEXTURE_2D); });
       this.tile = t; this.scale = 1 / (this.K * 0.185); this.flat = INK.target(256, 256, 'rgba16f');
     }
-    /* the part of the water that the camera can see, and textures that cover it */
-    frame(cam) {
+    /* the part of the water that any of these cameras can see, and textures that cover it */
+    cover(cams) {
       let x = 0, y0 = 9, y1 = -9;
-      for (const z of [0, -this.depth]) for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, 1], [0, -1]]) { const p = INK.hitZ(cam, a, b, z); if (p) { x = Math.max(x, Math.abs(p[0])); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); } }
+      for (const cam of cams) for (const z of [0, -this.depth]) for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, 1], [0, -1]]) { const p = INK.hitZ(cam, a, b, z); if (p) { x = Math.max(x, Math.abs(p[0])); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); } }
       const m = 64, e = 0.04 + Math.max(Math.abs(this.shift[0]), Math.abs(this.shift[1])), up = (v) => Math.max(0.5 + 1 / m, 0.5 + Math.ceil((v + e - 0.5) * m) / m), X = up(x), Y0 = -up(-y0), Y1 = up(y1), R = [-X, Y0, X, Y1];
       if (this.R && R.every((v, i) => Math.abs(v - this.R[i]) < 1e-6)) return;
       this.R = R; const w = R[2] - R[0], h = R[3] - R[1], k = [900, 1300, 1900][this.q.tier] / Math.max(w, h), sz = (f) => [Math.max(8, Math.round((w * f) / 4) * 4), Math.max(8, Math.round((h * f) / 4) * 4)];
@@ -218,6 +218,7 @@ void main(){
       this.pmask = INK.target(...sz(k * 0.5), 'rgba8', { mip: true });
       const s = [180, 240, 300][this.q.tier] / Math.max(w, h); this.sim = INK.pair(...sz(s), 'rgba16f'); this.dx = 1 / s; this.kc = k;
     }
+    frame(cam) { this.cover([cam]); }
     /* a finger, a drop, a wing: strength and radius in pane widths */
     touch(x0, y0, x1, y1, amp, r) { if (this.hits.length < 6) this.hits.push([x0, y0, x1, y1, amp, r]); }
     push(x, y, vx, vy, r) { for (const p of this.petals) { const dx = p.x - x, dy = p.y - y, d = Math.hypot(dx, dy), k = Math.exp(-(d * d) / (r * r)); p.vx += (vx * 0.5 + (dx / (d + 0.02)) * 0.10) * k; p.vy += (vy * 0.5 + (dy / (d + 0.02)) * 0.10) * k; p.va += (M.hash(p.r * 9 + this.time) - 0.5) * k * 3; } }
@@ -237,12 +238,12 @@ void main(){
     }
     /* glass: the piece of water that writes. o: t focus, amp waves, calm, glint, petals */
     render(cam, glass, o) {
-      this.frame(cam); const R = this.R, w = R[2] - R[0], h = R[3] - R[1], P = this.pr, A = this.pa, B = this.pb;
+      if (!this.R) this.cover([cam]); const R = this.R, w = R[2] - R[0], h = R[3] - R[1], P = this.pr, A = this.pa, B = this.pb;
       let n = 0; const drift = o.wind || 0;
       if (o.petals !== 0) for (const p of this.petals) for (let j = 0; j < p.n && n < 24; j++, n++) { const a = p.a + (j * 6.2832) / 3 + (p.n > 1 ? (j - 1) * 0.12 : 0), k = p.s * (p.n > 1 ? 0.92 : 1), f = p.n > 1 ? k * 0.86 : 0, e = o.petals == null ? 1 : o.petals; A.set([p.x + Math.cos(a) * f + (1 - e) * (p.x > 0 ? 0.8 : -0.8), p.y + Math.sin(a) * f, k, a], n * 4); B.set([p.r * 0.8 + j * 0.1, p.r2, 0, 0], n * 4); }
       const keep = o.keep || [9, 0.02, 0, 0], ku = { uKeep: keep, uSlabAt: [-this.shift[0], -this.shift[1]], uDepth: this.depth };
       const pu = Object.assign({ uA: A, uB: B, uR: R, uVP: cam.vp, uLift: 0.004 }, ku);
-      if (keep[0] < 8 && this.flatRev !== glass.rev) { this.flatRev = glass.rev; glass.flat(this.flat); }
+      if (keep[0] < 8 && this.flatRev !== glass.id + ':' + glass.rev) { this.flatRev = glass.id + ':' + glass.rev; glass.flat(this.flat); }
       INK.draw(P.pm, Object.assign({ uFlat: 1 }, pu), { count: 6, instances: Math.max(1, n), target: this.pmask, blend: 'add', clear: [0, 0, 0, 0] }); this.pmask.mips();
       INK.pass(P.grad, { uT: this.sim.read, uP: this.pmask, uPx: [1 / this.sim.w, 1 / this.sim.h], uPp: [2 / this.pmask.w, 2 / this.pmask.h], uR: R, uW: this.W, uPh: this.ph, uAmp: o.amp, uSim: 1, uCalm: o.calm || 0, uMen: 0.32 }, this.grad);
       const wall = o.wall || [0, 0, 9, 1], c = this.cau, m = this.q.tier ? 256 : 192, nx = Math.round(w * m), ny = Math.round(h * m);

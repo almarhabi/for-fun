@@ -34,8 +34,8 @@ void main(){vec3 s=vec3(0.);
   o=vec4(mix(texture(uB,vUv).rgb,s,uMixK),1.);}`;
 
   const MIX_FS = `
-in vec2 vUv;out vec4 o;uniform sampler2D uT,uB;uniform float uQ;
-void main(){o=vec4(mix(texture(uT,vUv).rgb,texture(uB,vUv).rgb,uQ),1.);}`;
+in vec2 vUv;out vec4 o;uniform sampler2D uT,uB;uniform float uQ;uniform vec2 uE;
+void main(){o=vec4(mix(texture(uT,vUv).rgb*uE.x,texture(uB,vUv).rgb*uE.y,uQ),1.);}`; // each scene keeps its own exposure
 
   /* The last step is an eye: lids that glow red when they are closed before the sun, and a pupil that needs a moment. */
   const FINAL_FS = NOISE + `
@@ -101,7 +101,7 @@ void main(){
         if (Math.min(lw, lh) < 10) break;
       }
     }
-    mix(a, b, q, dst) { INK.pass(this.pr.mix, { uT: a, uB: b, uQ: q }, dst); }
+    mix(a, b, q, dst, ea, eb) { INK.pass(this.pr.mix, { uT: a, uB: b, uQ: q, uE: [ea == null ? 1 : ea, eb == null ? 1 : eb] }, dst); }
     bloom(src) {
       let from = src, pw = this.w, ph = this.h;
       this.levels.forEach((l, i) => { INK.pass(this.pr.down, { uT: from, uPx: [1 / pw, 1 / ph], uFirst: i === 0 ? 1 : 0 }, l.d); from = l.d; pw = l.w; ph = l.h; });

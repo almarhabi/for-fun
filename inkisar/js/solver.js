@@ -185,16 +185,26 @@
     return buf;
   }
 
-  const api = { Glass, solve, half, relief, stl };
+  /* a table of moves on a finer grid, by straight lines */
+  function finer(m, n, N) { const o = new Float32Array((N + 1) * (N + 1) * 2), k = n / N, W = n + 1; for (let j = 0; j <= N; j++) { const y = Math.min(n - 1, (j * k) | 0), v = j * k - y; for (let i = 0; i <= N; i++) { const x = Math.min(n - 1, (i * k) | 0), u = i * k - x, a = (y * W + x) * 2, c = a + W * 2, q = (j * (N + 1) + i) * 2; for (let e = 0; e < 2; e++) o[q + e] = (m[a + e] * (1 - u) + m[a + 2 + e] * u) * (1 - v) + (m[c + e] * (1 - u) + m[c + 2 + e] * u) * v; } } return o; }
+
+  /* One request, {id, p, w, h, plan, show, up, stl}; answers {id, moves, light, w, h, last, err, ms} after every level that was asked for, or {id, stl, tall, last}. */
+  const live = {}; // panes that are never finished: the next wish starts from the last shape
+  function answer(d, say) {
+    const t = performance.now();
+    if (d.live) {
+      let g = live[d.live]; if (d.plan || !g || g.w !== d.w) g = live[d.live] = solve(d.p, d.w, d.h, d.plan || [40, 60]); else g.want(d.p).step(d.steps);
+      const moves = g.moves(); say({ id: d.id, moves, w: g.w, h: g.h, last: true, ms: performance.now() - t }, [moves.buffer]); return;
+    }
+    if (d.stl) { const g = solve(d.p, d.w, d.h, d.plan), h = relief(g, d.stl), b = stl(h, d.w, d.stl); say({ id: d.id, stl: b, tall: h.tall * d.stl.size, last: true }, [b]); return; }
+    solve(d.p, d.w, d.h, d.plan, (g, left) => {
+      if (left > (d.show || 0)) return; let moves = g.moves(), w = g.w; if (d.up && d.up > w) { moves = finer(moves, w, d.up); w = d.up; } const light = new Float32Array(g.I);
+      say({ id: d.id, moves, light, ln: g.w, w, h: g.h, last: left === 0, err: left === 0 ? g.error() : 0, ms: performance.now() - t }, [moves.buffer, light.buffer]);
+    });
+  }
+
+  const api = { Glass, solve, half, relief, stl, answer };
   if (typeof module !== 'undefined' && module.exports) { module.exports = api; return; }
   root.INK = root.INK || {}; root.INK.solver = api;
-
-  /* As a worker: {id, p, w, h, plan} in, {id, moves, w, h, last, err, ms} out after every level. */
-  if (typeof WorkerGlobalScope !== 'undefined' && root instanceof WorkerGlobalScope) {
-    root.onmessage = (e) => {
-      const d = e.data, t = performance.now();
-      if (d.stl) { const g = solve(d.p, d.w, d.h, d.plan), h = relief(g, d.stl), b = stl(h, d.w, d.stl); root.postMessage({ id: d.id, stl: b, tall: h.tall * d.stl.size, last: true }, [b]); return; }
-      solve(d.p, d.w, d.h, d.plan, (g, left) => { if (left > (d.show || 0)) return; const moves = g.moves(); root.postMessage({ id: d.id, moves, w: g.w, h: g.h, last: left === 0, err: left === 0 ? g.error() : 0, ms: performance.now() - t }, [moves.buffer]); });
-    };
-  }
+  if (typeof WorkerGlobalScope !== 'undefined' && root instanceof WorkerGlobalScope) root.onmessage = (e) => answer(e.data, (d, t) => root.postMessage(d, t));
 })(typeof self !== 'undefined' ? self : globalThis);

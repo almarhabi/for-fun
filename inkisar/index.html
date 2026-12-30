@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>انكسار: ما يكتبه الضوء</title>
+<meta name="claude:search" content="انكسار: قصة تفاعلية يكتب فيها ضوء الشمس كلمات وصورًا بلا رسم، لأن سطح الماء أو الزجاج محسوب ليجمع الضوء على شكلها. فيها طائر محبوس في لوح زجاج يتحرر حين ينكسر اللوح، وقانون ابن سهل، وقطرة كمال الدين الفارسي، وقوس قزح تحت مطر يتوقف، وعين من ضوء تتبع المؤشر. وفي آخرها يكتب الزائر كلمته أو يرسم أو يضع صورة، فيحسب الموقع لوحًا زجاجيًا يلقيها ضوءًا على الجدار، ويحفظها صورة أو ملفًا للتصنيع.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="كلمة في قاع بركة، وطائر في لوح زجاج، وعين تنظر إليك. لا شيء منها مرسوم: كلها ضوء انكسر.">
+<meta name="theme-color" content="#4d0509">
+<meta name="color-scheme" content="dark">
+<link rel="preload" href="fonts/katibeh.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/readex-300.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/inkisar.css">
+</head>
+<body class="shut">
+
+<canvas id="scene" aria-hidden="true"></canvas>
+<svg id="fig" aria-hidden="true"></svg>
+<div id="touch" aria-hidden="true"></div>
+<div id="pad" aria-hidden="true"></div>
+
+<header id="hud">
+  <button id="map" type="button" aria-expanded="false" aria-controls="window"><svg viewBox="0 0 60 88" width="30" height="44" aria-hidden="true"></svg><span id="here">الفصول</span></button>
+  <button id="snd" type="button" aria-pressed="false"><span>الصوت</span><svg viewBox="0 0 28 28" width="26" height="26" aria-hidden="true"><path d="M4 14h20"/></svg></button>
+</header>
+
+<nav id="window" aria-label="الفصول" hidden><svg viewBox="-14 -14 328 468" role="presentation"></svg></nav>
+
+<main id="main">
+  <h1 class="sr">انكسار: كلمات وصور يكتبها الضوء حين ينكسر في الماء والزجاج</h1>
+
+  <section class="ch" id="maa" data-h="380" data-name="الماء">
+    <div class="beat corner" data-a="-1" data-b=".25" data-when="written">
+      <p class="big">الضوء لا يكتب<br>إلا إذا انكسر.</p>
+    </div>
+    <p class="beat hint" data-a="-1" data-b=".10" data-when="written" aria-hidden="true"><i></i>مرّر إلى الأسفل</p>
+    <div class="beat corner" data-a=".28" data-b=".47">
+      <p class="big">المس الماء.</p>
+      <p class="small">لا أحد رسم الكلمة. انحناء السطح وحده يجمع الشمس على شكلها.</p>
+    </div>
+    <div class="beat corner" data-a=".50" data-b=".645">
+      <p class="big">الماء ينسى.</p>
+      <p class="small">كل ما يُكتب فيه يذهب مع أول موجة.</p>
+    </div>
+    <div class="beat corner" data-a=".675" data-b=".80">
+      <p class="big">فأوقفنا الموجة.</p>
+    </div>
+  </section>
+
+  <section class="ch" id="zujaj" data-h="430" data-name="الزجاج">
+    <div class="beat side ink" data-a="1.04" data-b="1.17">
+      <p class="big">هذا لوح زجاج.</p>
+      <p class="big">شفاف، ولا نقش عليه.</p>
+    </div>
+    <div class="beat side ink" data-a="1.185" data-b="1.285">
+      <p class="big">أبعِده قليلًا<br>عن الجدار.</p>
+    </div>
+    <div class="beat nook" data-a="1.545" data-b="1.665">
+      <p class="big">ذات صباح ارتطم به طائر.</p>
+    </div>
+    <div class="beat nook" data-a="1.68" data-b="1.79">
+      <p class="big">والزجاج لا ينسى.</p>
+    </div>
+    <div class="beat left" data-a="1.86" data-b="1.975">
+      <p class="big">كل خيط هنا<br>ضوء غيّر<br>طريقه.</p>
+    </div>
+  </section>
+
+  <section class="ch" id="kasr" data-h="270" data-name="الكسر">
+    <div class="beat left act" data-a="2.02" data-b="2.2" data-when="whole">
+      <p class="big">يبقى الطائر<br>ما بقي الزجاج.</p>
+      <p><button id="hit" class="cut" type="button">اكسره</button></p>
+    </div>
+    <div class="beat foot" data-a="2.2" data-b="2.99" data-when="free">
+      <p class="big">لمّا انكسر الزجاج استقام الضوء، وطار الطائر.</p>
+    </div>
+  </section>
+
+  <section class="ch" id="qanun" data-h="480" data-name="القانون">
+    <div class="beat foot" data-a="3.05" data-b="3.20">
+      <p class="year">بغداد، نحو عام ٩٨٤</p>
+      <p class="big">رسم ابن سهل شعاعًا يخرج من البلّور، فوجد نسبة لا تتغيّر.</p>
+    </div>
+    <div class="beat foot" data-a="3.215" data-b="3.385">
+      <p class="big">أمِل الشعاع كما تشاء.<br>يبقى الخطان ٢ إلى ٣.</p>
+      <p class="small">ولو كانا وترين لسمعتهما هكذا: خامسة تامة.</p>
+    </div>
+    <div class="beat over" data-a="3.44" data-b="3.565">
+      <p class="big">كل شعاع يميل شعرة.</p>
+      <p class="small"><span class="fine">مرّر المؤشر على السطح.</span><span class="coarse">اضغط السطح بإصبعك.</span></p>
+    </div>
+    <div class="beat over" data-a="3.58" data-b="3.685">
+      <p class="big">وحيث تلتقي الأشعة يولد الخط.</p>
+      <p class="small">هكذا كُتبت الكلمة، وهكذا رُسم الطائر.</p>
+    </div>
+    <div class="beat low" data-a="3.755" data-b="3.925">
+      <p class="year">بعد ثلاثة قرون</p>
+      <p class="big">ملأ كمال الدين الفارسي كرة زجاج بالماء، ليرى داخل قطرة المطر.</p>
+      <p class="small">حرّك الشعاع. لن يخرج بزاوية أكبر من ٤٢ درجة.</p>
+    </div>
+  </section>
+
+  <section class="ch" id="matar" data-h="300" data-name="المطر">
+    <div class="beat mid" data-a="4.10" data-b="4.27">
+      <p class="big">كل قطرة ترسل إلى عينك لونًا واحدًا، ثم تسقط.</p>
+    </div>
+    <div class="beat mid act" data-a="4.285" data-b="4.47">
+      <p class="big">وتأخذ مكانها قطرة.</p>
+      <p><button id="hold" class="cut" type="button">أوقف المطر</button></p>
+    </div>
+    <div class="beat mid" data-a="4.52" data-b="4.70">
+      <p class="big">قوسك ليس قوس من يقف بجانبك.</p>
+      <p class="small">يلتفّ دائمًا حول ظل رأسك أنت، فلا يراه من مكانك أحد غيرك.</p>
+    </div>
+    <div class="beat mid" data-a="4.72" data-b="4.90">
+      <p class="big">والآن دورك.</p>
+    </div>
+  </section>
+
+  <section class="ch" id="lawhuk" data-h="240" data-name="لوحك">
+    <div class="beat act" id="bench" data-a="5.08" data-b="5.93">
+      <form id="ask" autocomplete="off">
+        <h2 class="big">ماذا يكتب الضوء؟</h2>
+        <div class="tabs" role="radiogroup" aria-label="طريقة الكتابة">
+          <label><input type="radio" name="how" value="write" checked><span>كلمة</span></label>
+          <label><input type="radio" name="how" value="draw"><span>رسمة</span></label>
+          <label><input type="radio" name="how" value="photo"><span>صورة</span></label>
+        </div>
+        <div class="how" data-how="write"><input id="word" type="text" maxlength="28" enterkeyhint="done" placeholder="اسمك مثلًا" aria-label="الكلمة التي يكتبها الضوء"></div>
+        <div class="how" data-how="draw" hidden><p class="small">ارسم داخل المربع، والضوء يتبعك.</p><button id="wipe" class="line" type="button">ابدأ من جديد</button></div>
+        <div class="how" data-how="photo" hidden><label class="cut file"><input id="photo" type="file" accept="image/*"><span>اختر صورة</span></label><p class="small">تبقى في جهازك، ولا تُرفع إلى أي مكان.</p></div>
+        <p id="said" class="small" role="status"></p>
+        <div class="takes"><button id="keep" class="cut" type="button">احفظ صورته</button><button id="mould" class="cut" type="button">احفظه لوحًا ثلاثي الأبعاد</button></div>
+      </form>
+    </div>
+  </section>
+
+  <section class="ch" id="ayn" data-h="420" data-name="العين">
+    <div class="beat mid" data-a="6.10" data-b="6.27">
+      <p class="big">وآخر انكسار يحدث الآن.</p>
+    </div>
+    <div class="beat mid" data-a="6.285" data-b="6.44">
+      <p class="big">في عينك.</p>
+      <p class="small">ثلثا انكسارها في القرنية، أول ما يلمسه الضوء فيها.</p>
+    </div>
+    <div class="beat mid" data-a="6.455" data-b="6.60">
+      <p class="big">كل ما رأيته هنا وصل إلى شبكيتك مقلوبًا.</p>
+    </div>
+    <div class="beat mid" data-a="6.615" data-b="6.72">
+      <p class="big">أغمض عينيك.</p>
+    </div>
+    <div class="beat heart" data-a="6.86" data-b="9">
+      <p class="big">ما زال الضوء يكتب.</p>
+    </div>
+  </section>
+</main>
+
+<footer id="about">
+  <h2>كيف يكتب الضوء؟</h2>
+  <div class="cols">
+    <p>الكلمة والطائر والعين ليست رسومًا على الجدار. لكل صورة سطح محسوب، يميل عند كل نقطة بالقدر الذي يرسل شعاعها إلى مكانه، فيزدحم الضوء حيث يجب أن يكون الخط، ويقلّ حيث يجب أن يكون الظل.</p>
+    <p>شكل السطح حلّ لمعادلة اسمها مونج–أمبير، ويحلّها متصفحك بنفسه: مرة لكل كلمة تكتبها، ومرة بعد مرة ما دامت العين تنظر.</p>
+    <p><b>الحقيقي:</b> مسارات الأشعة كلها محسوبة بقانون الانكسار، وزوايا القوس زوايا قوس قزح نفسه. <b>المبالغ فيه:</b> تفرّق الألوان عند الحواف زدناه ليُرى. <b>الخيال:</b> الطائر الذي يترك الجدار.</p>
+    <p>لا صور فوتوغرافية هنا ولا تسجيلات صوتية. الماء والغرفة والمطر تُحسب لحظة ظهورها، والأصوات تُولَّد معها.</p>
+    <p><b>ملف اللوح</b> شكل حقيقي للوح أكريليك شفاف عرضه ١٠ سم. تتبّعنا أشعة الشمس عبر الملف نفسه فظهرت الصورة على بعد ٢٥ سم منه، لكننا لم نصنعه بعد. يحتاج إلى نحت دقيق ثم تلميع حتى يصفو.</p>
+    <p>ما تكتبه وترسمه وتختاره من صور يبقى في جهازك.</p>
+  </div>
+  <h2>المصادر</h2>
+  <ul class="refs">
+    <li>رشدي راشد، <a href="https://www.journals.uchicago.edu/doi/10.1086/355456" target="_blank" rel="noopener">«رائد في علم الانكسار: ابن سهل في المرايا والعدسات المحرقة»</a>، مجلة Isis، ١٩٩٠. لم يصُغ ابن سهل القانون نصًا، لكن النسبة الثابتة أساس كل ما كتبه عن العدسات.</li>
+    <li><a href="https://mathshistory.st-andrews.ac.uk/DSB/Al-Farisi.pdf" target="_blank" rel="noopener">كمال الدين الفارسي</a> في معجم السير العلمية، و<a href="https://muslimheritage.com/kamal-al-din-al-farisis-explanation-of-the-rainbow/" target="_blank" rel="noopener">تفسيره لقوس قزح</a>. أتمّ «تنقيح المناظر» عام ١٣٠٩.</li>
+    <li>المنظمة العالمية للأرصاد الجوية، <a href="https://cloudatlas.wmo.int/en/primary-rainbow.html" target="_blank" rel="noopener">القوس الأول في أطلس السحب</a>.</li>
+    <li>OpenStax، <a href="https://openstax.org/books/college-physics-2e/pages/26-1-physics-of-the-eye" target="_blank" rel="noopener">فيزياء العين</a>.</li>
+    <li>الأثر الذي يتركه الطير على الزجاج: <a href="https://www.atlasobscura.com/articles/bird-strike-window-photographs" target="_blank" rel="noopener">Atlas Obscura</a>.</li>
+    <li>خوارزمية السطح: Benamou وFroese وOberman، ٢٠١٠. الخطان: كتيبة وريدكس، برخصة OFL.</li>
+  </ul>
+  <p class="acts"><button id="again" class="cut" type="button">اكتب كلمة أخرى</button><button id="replay" class="cut" type="button">افتح عينيك من جديد</button></p>
+</footer>
+
+<div id="gate" role="dialog" aria-modal="true" aria-labelledby="gate-t">
+  <div class="in">
+    <p id="gate-t" class="big">أغمضت عينيك أمام الشمس.</p>
+    <p class="small">هذا الأحمر هو ضوؤها بعد أن عبر جفنيك.</p>
+    <p class="acts"><button id="go" class="cut" type="button">افتح عينيك</button></p>
+    <p><button id="hush" class="line" type="button">أو افتحهما بلا صوت</button></p>
+    <p id="load" role="status" aria-label="يُحضَّر الضوء"><i></i></p>
+  </div>
+</div>
+
+<dialog id="card" aria-label="صورتك بالضوء">
+  <img alt="" id="shot">
+  <p class="acts"><button id="dl" class="cut" type="button">نزّل الصورة</button><button id="shut" class="line" type="button">إغلاق</button></p>
+  <p id="note" class="small" role="status"></p>
+</dialog>
+
+<noscript><p style="position:fixed;inset:0;display:grid;place-items:center;background:#4d0509;color:#fff4e6;z-index:99">يحتاج هذا الموقع إلى تفعيل جافاسكربت.</p></noscript>
+
+<script src="js/gl.js"></script>
+<script src="js/stage.js"></script>
+<script src="js/solver.js"></script>
+<script src="js/pictures.js"></script>
+<script src="js/post.js"></script>
+<script src="js/glass.js"></script>
+<script src="js/pool.js"></script>
+<script src="js/room.js"></script>
+<script src="js/shatter.js"></script>
+<script src="js/lab.js"></script>
+<script src="js/rain.js"></script>
+<script src="js/eye.js"></script>
+<script src="js/maker.js"></script>
+<script src="js/story.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/yours.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

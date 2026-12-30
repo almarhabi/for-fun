@@ -56,5 +56,8 @@
     return c;
   }
 
-  INK.pictures = { blur, canvas, read, cast, write, word: (t, f, n, o) => cast(read(write(t, f, n, o), n), n, o) };
+  /* Pictures that travel with the page: one byte per cell, and a zero is followed by how many more there are. */
+  function unpack(buf, count) { const a = new Uint8Array(buf), o = new Float32Array(count); let k = 0; for (let i = 0; i < a.length; i++) { if (a[i]) o[k++] = a[i] / 255; else k += a[++i] + 1; } return o; }
+
+  INK.pictures = { blur, canvas, read, cast, write, unpack, word: (t, f, n, o) => cast(read(write(t, f, n, o), n), n, o) };
 })();

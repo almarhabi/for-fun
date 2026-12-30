@@ -166,12 +166,12 @@ void main(){
     }
     /* the light behind the pane, drawn only when something about it has changed */
     light(glass, t, soft) {
-      const key = [glass.rev, glass.k.toFixed(4), t.toFixed(4), soft.toFixed(3)].join(); if (key === this.key) return; this.key = key;
+      const key = [glass.id, glass.rev, glass.k.toFixed(4), t.toFixed(4), soft.toFixed(3)].join(); if (key === this.key) return; this.key = key;
       const c = this.cau, side = 1.04, n = this.q.tier > 1 ? 512 : 256; this.side = side;
       INK.draw(this.pr.shade, { uS: side, uPx: side / c.w }, { mode: 'TRIANGLE_STRIP', count: 4, target: c, clear: [0, 0, 0, 0] });
       const gl = INK.gl; gl.colorMask(true, true, true, false); glass.light(c, t, side, { n, keep: true }); gl.colorMask(true, true, true, true);
       INK.blur(c, this.tmp, Math.max(0.7, soft * c.w / side));
-      if (this.flatRev !== glass.rev + glass.k) { this.flatRev = glass.rev + glass.k; glass.flat(this.flat); }
+      const fk = glass.id + ':' + glass.rev + ':' + glass.k; if (this.flatRev !== fk) { this.flatRev = fk; glass.flat(this.flat); }
     }
     /* s: everything about this moment. at: centre of the light on the wall, d: distance, focus, ang, win, open, amb, sunC, rays, motes, pane (0..1) */
     uniforms(cam, s) {

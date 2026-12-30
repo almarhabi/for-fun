@@ -1,0 +1,8 @@
+<!doctype html><meta charset="utf-8"><title>bake</title><style>@font-face{font-family:Pen;src:url(../fonts/katibeh.woff2)}</style>
+<script src="../js/gl.js"></script><script src="../js/pictures.js"></script><script src="eye-draw.js"></script>
+<script>
+const P = INK.pictures;
+const title = (n) => P.read(P.write('انكسار', '$px Pen', n, { fill: .88, fat: .004, dy: .03 }), n);
+const eyes = (n) => INK.eyeLayers(n);
+document.fonts.load('100px Pen', 'انكسار').then(() => (window.ready = true));
+</script>
