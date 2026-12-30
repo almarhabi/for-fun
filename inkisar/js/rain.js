@@ -83,24 +83,35 @@ void main(){
   gl_Position=c.y<.0?vec4(3.,3.,0.,1.):p+vec4((n*vQ.x+d*vQ.y)*2./uRes*p.w,0.,0.);
 }`;
   const DROP_FS = NOISE + INK.SPECTRUM + `
-in vec2 vQ;flat in vec3 vDir;flat in vec4 vK;out vec4 o;uniform float uStill;uniform sampler2D uPano;uniform vec3 uAnti,uUp,uRt;uniform float uBow;
+in vec2 vQ;flat in vec3 vDir;flat in vec4 vK;out vec4 o;uniform float uStill;uniform vec2 uRes;uniform sampler2D uPano;uniform vec3 uAnti,uUp,uRt;uniform float uBow;
 vec3 bow1(float g){float x=(g-40.0)/2.7;return hue(mix(1.,-1.,x))*smoothstep(-.28,.06,x)*smoothstep(1.28,.94,x);}
 vec3 look(vec3 d){float k=1.-min(d.z,.6);vec2 p=d.xy/k;return textureLod(uPano,p/2.5+.5,0.).rgb;}
+vec3 through(vec2 q,vec3 f,vec3 rt,vec3 up){ // the world as it is seen through this point of the drop
+  float b=clamp(length(q),1e-4,.995),dv=2.*(asin(b)-asin(b/1.333));vec2 u=q/b;return look(normalize(f*cos(dv)-(rt*u.x-up*u.y)*sin(dv)));} // quad runs along the fall, so y points down
 void main(){
-  float y=max(abs(vQ.y)-vK.y,0.),r=length(vec2(vQ.x,y)),R=vK.x,a=smoothstep(R+.7,R-.7,r);if(a<.004)discard;
-  float st=vK.y/(vK.y+R);                                                               // 0 a bead, 1 a streak
-  vec2 q=vec2(vQ.x,sign(vQ.y)*y)/R;float b=min(length(q),.995);
+  float R=vK.x,l=vK.y/R,ax=vQ.x/R,Y=vQ.y/R,y=max(abs(Y)-l,0.),r=length(vec2(ax,y)),a=smoothstep(R+.7,R-.7,r*R);if(a<.004)discard;
+  float st=l/(l+1.),size=R*860./uRes.y,big=max(smoothstep(3.,8.,size),smoothstep(1.2,2.6,size)*smoothstep(.84,.58,st)); // st: 0 a bead, 1 a streak
+  vec2 q=vec2(ax,sign(Y)*y);float b=min(length(q),.995);
   // axes of the screen as seen from this drop
-  vec3 f=vDir,rt=normalize(cross(f,vec3(0.,1.,0.))),up=cross(rt,f);
-  float i=asin(b),t=asin(b/1.333),dv=2.*(i-t);vec2 u=q/max(b,1e-4);vec3 out_=rt*u.x-up*u.y; // quad runs along the fall, so y points down
-  vec3 d=normalize(f*cos(dv)-out_*sin(dv));
-  vec3 c=look(d)*(1.-.75*pow(b,7.));float F=.02+.98*pow(1.-sqrt(1.-b*b),5.);c=mix(c,look(reflect(f,normalize(out_*b-f*sqrt(1.-b*b))))*1.2,F*.8);
+  vec3 f=vDir,rt=normalize(cross(f,vec3(0.,1.,0.))),up=cross(rt,f),out_=rt*q.x-up*q.y;
+  vec3 c=through(q,f,rt,up)*(1.-.75*pow(b,7.));float F=.02+.98*pow(1.-sqrt(1.-b*b),5.);c=mix(c,look(reflect(f,normalize(out_-f*sqrt(1.-b*b))))*1.2,F*.8);
   vec2 w=vec2(dot(uAnti,rt),-dot(uAnti,up));w/=max(length(w),1e-4);float g=degrees(acos(clamp(dot(f,uAnti),-1.,1.)));
-  vec3 one=bow1(g)*uBow;float sp=exp(-dot(q-w*.80,q-w*.80)*mix(16.,3.,smoothstep(7.,1.5,R)));
+  vec3 one=bow1(g)*uBow,sun=vec3(1.,.95,.86);float k=mix(16.,3.,smoothstep(7.,1.5,R)),sp=exp(-dot(q-w*.80,q-w*.80)*k);
   c+=one*mix(1.,2.6,uStill)*(sp*3.2+mix(.25,2.2,smoothstep(3.2,1.2,R)));
-  float hi=exp(-dot(q-vec2(.10,-.42),q-vec2(.10,-.42))*60.);c+=vec3(1.,.95,.86)*hi*1.6*smoothstep(3.,8.,R);
-  float ax=vQ.x/R,ln=1.-abs(vQ.y)/(vK.y+R);c=mix(c,look(f)*1.5+vec3(.05)+one*.95,st);a*=mix(.97,.52*exp(-ax*ax*5.5)*smoothstep(0.,.45,ln)*mix(1.,.07,smoothstep(3.5,11.,R)),st)*vK.z;
-  o=vec4(c*a,a);
+  float hi=exp(-dot(q-vec2(.10,-.42),q-vec2(.10,-.42))*60.);c+=sun*hi*1.6*smoothstep(3.,8.,R);
+  if(l>.004){
+    // small and falling: a line of its one colour
+    float ln=1.-abs(Y)/(l+1.);vec3 cs=look(f)*1.5+vec3(.05)+one*.95;float as=.52*exp(-ax*ax*5.5)*smoothstep(0.,.45,ln);
+    if(big>0.){ // near and falling: what a shutter gathers while the bead goes by, faint glass with the two glints drawn out into threads
+      float h=sqrt(max(1.-ax*ax,0.)),cover=clamp(min(Y+h,l)-max(Y-h,-l),0.,2.*l)/(2.*l);
+      vec3 glass=(through(vec2(ax,-.62*h),f,rt,up)+through(vec2(ax,0.),f,rt,up)+through(vec2(ax,.62*h),f,rt,up))/3.*(1.-.55*pow(abs(ax),4.));
+      vec2 t0=vec2(.10,-.42),t1=w*.80;float e=.30+.35*l;
+      vec3 threads=sun*exp(-(ax-t0.x)*(ax-t0.x)*90.)*smoothstep(l+e,l-e,abs(Y-t0.y))*.30+one*(exp(-(ax-t1.x)*(ax-t1.x)*22.)*1.5+.10)*smoothstep(l+e,l-e,abs(Y-t1.y));
+      float ab=cover*mix(.97,.30,smoothstep(.0,.55,st));cs=mix(cs,glass+threads/max(l,.6)/max(ab/max(cover,1e-3),.05)*.55,big);as=mix(as,ab,big);
+    }
+    float m=mix(st,smoothstep(0.,.32,st),big);c=mix(c,cs,m);a=mix(a*.97,min(a,as),m);
+  }else a*=.97;
+  a*=vK.z;o=vec4(c*a,a);
 }`;
 
   INK.Rain = class {
