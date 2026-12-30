@@ -76,7 +76,7 @@
   const cv = $('#scene'), view = { w: 0, h: 0 };
   const hud = $('#hud'); let veil = '1';
   let last = 0, raf = 0, slow = [], where = [0, 0, 0, 0];
-  function frame(now) { raf = requestAnimationFrame(frame); const gap = now - last; last = now; tick(M.clamp(gap / 1000, 0.001, 0.05)); adapt(gap); }
+  function frame(now) { raf = requestAnimationFrame(frame); const gap = now - last; last = now; adapt(gap); tick(M.clamp(gap / 1000, 0.001, 0.05)); } // a new size empties the canvas, so it comes before the drawing
   function tick(dt) {
     app.time += dt; if (wink.t >= 0) winking(dt); app.goal = readC(); const far = Math.abs(app.goal - app.C); app.C = calm.matches ? app.goal : app.C + (app.goal - app.C) * M.damp(far > 1.2 ? 9 : 5.2, dt); if (Math.abs(app.goal - app.C) < 0.0004) app.C = app.goal;
     const c = app.C; pageState(c); lids(dt, c); const m = story.mineBox; if (m && room) for (const k in room) m[k] += (room[k] - m[k]) * (calm.matches ? 1 : M.damp(9, dt)); // the picture makes room for the tools
