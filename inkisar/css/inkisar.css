@@ -81,6 +81,7 @@ a:hover{text-decoration-color:currentColor}
 #bench{display:grid;place-items:center;--halo:transparent}
 #ask{display:grid;gap:clamp(8px,1.6svh,16px);justify-items:center;width:min(100%,430px);padding:clamp(18px,3svh,30px) clamp(16px,2vw,30px);border-radius:3px;text-align:center;background:rgba(24,32,42,.66);border:1px solid rgba(214,244,238,.34);box-shadow:0 0 0 1px rgba(10,30,34,.25),0 22px 60px -18px rgba(10,16,26,.55);-webkit-backdrop-filter:blur(16px) saturate(1.2);backdrop-filter:blur(16px) saturate(1.2)}
 #ask .big{font-size:clamp(28px,1.1rem + 1.5vw,42px)}
+.typing #ask .big,.typing #ask .takes{display:none}
 #ask .small{margin:0;font-size:15px}
 .tabs{display:flex;gap:4px;justify-content:center;width:100%}
 .tabs label{cursor:pointer;position:relative;flex:0 1 82px;min-width:0}
@@ -204,8 +205,38 @@ body:has(#window:not([hidden])) #hud{color:var(--lit);--halo:rgba(6,20,30,.6)}
   .hint i,#window{animation:none}
 }
 
+/* a large screen is looked at from farther away */
+@media (min-width:1500px) and (min-height:800px){
+  .big{font-size:clamp(60px,3.95vw,112px)}
+  .corner{max-width:30vw}
+  .foot{width:43vw}
+  .nook{width:25vw}
+  .side{width:36vw}
+  .low{width:45vw}
+  .over{width:52vw}
+  .mid{max-width:62vw}
+  .small,.year{font-size:clamp(20px,1.14vw,28px)}
+  .hint{font-size:18px}
+  .cut{min-height:62px;padding:12px 36px 0;font-size:29px}
+  .line{font-size:19px}
+  #here{font-size:31px}
+  #snd{font-size:18px}
+  #fig text{font-size:35px}
+  #ask{gap:20px;padding:36px 34px}
+  #ask .big{font-size:52px}
+  #ask .small{font-size:19px}
+  .tabs span{min-height:54px;font-size:28px}
+  #word{font-size:62px}
+  .takes .cut{min-height:58px;padding-inline:22px;font-size:24px}
+  #gate .cut{min-height:70px;padding-inline:50px;font-size:32px}
+  #about{font-size:20px}
+  #about h2{font-size:56px}
+  .cols{max-width:1440px}
+  .refs{max-width:1180px}
+}
+
 /* without a graphics card: the words alone */
-.flat #scene,.flat #fig,.flat #touch,.flat #pad,.flat #hud,.flat #bench,.flat .hint,.flat .beat button{display:none}
+.flat #scene,.flat #fig,.flat #touch,.flat #pad,.flat #hud,.flat #bench,.flat .hint,.flat .beat button,.flat .takes{display:none}
 .flat body{background:linear-gradient(#8a1410,#1a0406 1200px)}
 .flat .ch{height:auto!important;padding:34px var(--pad)}
 .flat .beat{position:static;opacity:1;visibility:visible;translate:none;width:auto;max-width:36em;margin:0 0 30px;text-align:start;color:var(--lit);--apart:0px}

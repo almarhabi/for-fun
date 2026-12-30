@@ -195,7 +195,7 @@ void main(){
       if (f) f.draw(u, ms);
       else if (s.pane > 0 && !s.bare) INK.draw(P.pane, Object.assign({}, u, { uAlpha: s.pane }), { count: 30, target: ms, blend: 'over' });
       ms.resolve(dst);
-      if (s.rays > 0) { const n = [72, 100, 150][this.q.tier], k = s.rays * (cam.h / 900) * Math.pow(100 / n, 2) * 0.055, o = { uNt: n, uW: Math.max(0.2, cam.h / 2600), uCol: M.mul(s.sunC, k) }; INK.draw(f ? f.pr.rays : P.rays, Object.assign({}, u, o, f ? f.u : null), { mode: 'TRIANGLE_STRIP', count: 18, instances: n * n, target: dst, blend: 'add' }); }
+      if (s.rays > 0) { const n = Math.round([72, 100, 150][this.q.tier] * this.q.thin), k = s.rays * (cam.h / 900) * Math.pow(100 / n, 2) * 0.055, o = { uNt: n, uW: Math.max(0.2, cam.h / 2600), uCol: M.mul(s.sunC, k) }; INK.draw(f ? f.pr.rays : P.rays, Object.assign({}, u, o, f ? f.u : null), { mode: 'TRIANGLE_STRIP', count: 18, instances: n * n, target: dst, blend: 'add' }); }
       if (s.motes > 0) INK.draw(P.mote, Object.assign({}, u, { uPx: cam.pxS, uCol: M.mul(s.sunC, 1.5 * s.motes) }), { count: 6, instances: [160, 260, 420][this.q.tier], target: dst, blend: 'add' });
     }
   };

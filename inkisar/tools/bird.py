@@ -132,17 +132,7 @@ def bird(n=2048, lift=0.0, spread=1.0, tilt=0.0, seed=4, tail=1.0, centre=(0.5, 
     far = np.hypot(u, v - 0.03); img *= (0.80 + 0.42 * cloud) * (1.06 - 0.26 * sm_(0.10, 0.52, far))
     return img
 
-def pack(a):
-    """one byte per cell; a zero is followed by how many more there are"""
-    o = bytearray(); a = a.ravel().tolist(); i = 0
-    while i < len(a):
-        if a[i]: o.append(a[i]); i += 1; continue
-        r = 1
-        while i + r < len(a) and r < 256 and a[i + r] == 0: r += 1
-        o += bytes([0, r - 1]); i += r
-    return bytes(o)
-
-if __name__ == '__main__':  # python bird.py ../data/bird.bin   (NumPy, SciPy, Numba, Pillow)
+if __name__ == '__main__':  # python bird.py ../data/bird.png   (NumPy, SciPy, Numba, Pillow)
     b = bird(2048, lift=0.03, tilt=math.radians(-7), centre=(0.517, 0.535), size=0.775)
-    b = b.reshape(512, 4, 512, 4).mean((1, 3))[::-1]          # rows from the bottom up
-    a = np.clip(b / b.max() * 225, 0, 255).astype(np.uint8); a[a < 3] = 0; open(sys.argv[1], 'wb').write(pack(a))
+    b = b.reshape(512, 4, 512, 4).mean((1, 3))
+    a = np.clip(b / b.max() * 225, 0, 255).astype(np.uint8); a[a < 3] = 0; Image.fromarray(a).save(sys.argv[1], optimize=True)

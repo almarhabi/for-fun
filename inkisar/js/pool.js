@@ -246,7 +246,7 @@ void main(){
       if (keep[0] < 8 && this.flatRev !== glass.id + ':' + glass.rev) { this.flatRev = glass.id + ':' + glass.rev; glass.flat(this.flat); }
       INK.draw(P.pm, Object.assign({ uFlat: 1 }, pu), { count: 6, instances: Math.max(1, n), target: this.pmask, blend: 'add', clear: [0, 0, 0, 0] }); this.pmask.mips();
       INK.pass(P.grad, { uT: this.sim.read, uP: this.pmask, uPx: [1 / this.sim.w, 1 / this.sim.h], uPp: [2 / this.pmask.w, 2 / this.pmask.h], uR: R, uW: this.W, uPh: this.ph, uAmp: o.amp, uSim: 1, uCalm: o.calm || 0, uMen: 0.32 }, this.grad);
-      const wall = o.wall || [0, 0, 9, 1], c = this.cau, m = this.q.tier ? 256 : 192, nx = Math.round(w * m), ny = Math.round(h * m);
+      const wall = o.wall || [0, 0, 9, 1], c = this.cau, m = (this.q.tier ? 256 : 192) * this.q.thin, nx = Math.round(w * m), ny = Math.round(h * m);
       INK.draw(P.ray, Object.assign({ uN: [nx, ny], uR: R, uShift: this.shift, uKap: this.depth * 0.25, uS: this.grad, uP: this.pmask, uPx: [w / c.w, h / c.h], uT: o.t, uWall: wall }, ku, glass.u), { mode: 'TRIANGLE_STRIP', count: 2 * (nx + 1), instances: ny, target: c, blend: 'add', clear: [0, 0, 0, 0] });
       INK.blur(c, this.tmp, Math.max(0.6, this.kc * (o.blur || 0.0011)));
       const sun = o.sun || [4.7, 4.0, 3.0], sky = [0.42, 0.60, 0.82];

@@ -127,7 +127,7 @@ void main(){
         const P0 = [J[0] * b - I[0] * z, J[1] * b - I[1] * z], S = [P0[0] * Math.cos(turn) - P0[1] * Math.sin(turn), P0[0] * Math.sin(turn) + P0[1] * Math.cos(turn)], sw = [D[0] + S[0] * D[2], D[1] + S[1] * D[2]], L = s.arm || 0.7, a0 = Math.atan2(-I[1], -I[0]), a1 = a0 - o2;
         const A = this.at(s.view, ...sw), B = this.at(s.view, sw[0] + Math.cos(a0) * L, sw[1] + Math.sin(a0) * L), q = L * 0.62, u = this.at(s.view, sw[0] + Math.cos(a0) * q, sw[1] + Math.sin(a0) * q), v = this.at(s.view, sw[0] + Math.cos(a1) * q, sw[1] + Math.sin(a1) * q), R = Math.hypot(u[0] - A[0], u[1] - A[1]);
         E.back.setAttribute('d', `M${p(A)}L${p(B)}`); E.ang.setAttribute('d', o2 > 0.01 ? `M${p(u)}A${R.toFixed(1)} ${R.toFixed(1)} 0 0 1 ${p(v)}` : '');
-        const m = this.at(s.view, sw[0] + Math.cos((a0 + a1) / 2) * (q + 0.13), sw[1] + Math.sin((a0 + a1) / 2) * (q + 0.13)); E.deg.setAttribute('x', m[0].toFixed(1)); E.deg.setAttribute('y', (m[1] + 9).toFixed(1));
+        const m = this.at(s.view, sw[0] + Math.cos((a0 + a1) / 2) * (q + 0.13), sw[1] + Math.sin((a0 + a1) / 2) * (q + 0.13)); E.deg.setAttribute('x', M.clamp(m[0], 26, this.w - 26).toFixed(1)); E.deg.setAttribute('y', (m[1] + 9).toFixed(1));
         const t = Math.round((o2 * 180) / Math.PI) + '°', ar = t.replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[d]); if (E.deg.textContent !== ar) E.deg.textContent = ar;
       }
     }

@@ -56,8 +56,31 @@
     return c;
   }
 
-  /* Pictures that travel with the page: one byte per cell, and a zero is followed by how many more there are. */
-  function unpack(buf, count) { const a = new Uint8Array(buf), o = new Float32Array(count); let k = 0; for (let i = 0; i < a.length; i++) { if (a[i]) o[k++] = a[i] / 255; else k += a[++i] + 1; } return o; }
+  /* The pictures that travel with the page are plain grey PNG files, read here byte by byte: a canvas is not trusted with them,
+     because some browsers blur what it gives back. Rows are handed over from the bottom up. */
+  async function png(buf) {
+    const v = new DataView(buf), u = new Uint8Array(buf), parts = []; let at = 8, w = 0, h = 0;
+    while (at < u.length) { const n = v.getUint32(at), t = v.getUint32(at + 4); if (t === 0x49484452) { w = v.getUint32(at + 8); h = v.getUint32(at + 12); } else if (t === 0x49444154) parts.push(u.subarray(at + 8, at + 8 + n)); at += n + 12; }
+    const o = new Float32Array(w * h);
+    if (!window.DecompressionStream) { // an older browser: through a canvas after all
+      const url = URL.createObjectURL(new Blob([buf], { type: 'image/png' })), im = new Image(); im.src = url; await im.decode(); URL.revokeObjectURL(url);
+      const c = canvas(w, h), x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0); const d = x.getImageData(0, 0, w, h).data;
+      for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) o[(h - 1 - j) * w + i] = d[(j * w + i) * 4] / 255;
+      return o;
+    }
+    const raw = new Uint8Array(await new Response(new Blob(parts).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer());
+    let up = new Uint8Array(w), row = new Uint8Array(w);
+    for (let j = 0, q = 0; j < h; j++) {
+      const f = raw[q++], to = (h - 1 - j) * w;
+      for (let i = 0; i < w; i++) {
+        const a = i ? row[i - 1] : 0, b = up[i], c = i ? up[i - 1] : 0; let p = f === 1 ? a : f === 2 ? b : f === 3 ? (a + b) >> 1 : 0;
+        if (f === 4) { const x = Math.abs(b - c), y = Math.abs(a - c), z = Math.abs(a + b - 2 * c); p = x <= y && x <= z ? a : y <= z ? b : c; }
+        row[i] = raw[q++] + p; o[to + i] = row[i] / 255; // the array keeps the sum within a byte
+      }
+      const t = up; up = row; row = t;
+    }
+    return o;
+  }
 
-  INK.pictures = { blur, canvas, read, cast, write, unpack, word: (t, f, n, o) => cast(read(write(t, f, n, o), n), n, o) };
+  INK.pictures = { blur, canvas, read, cast, write, png, word: (t, f, n, o) => cast(read(write(t, f, n, o), n), n, o) };
 })();

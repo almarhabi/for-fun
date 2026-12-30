@@ -138,7 +138,7 @@ void main(){
       const u = t * 0.66, x = -0.10 * u - 0.36 * u * u * (1 + 0.02 * u), y = 0.05 * Math.sin(t * 5.4 + 1) * M.sat(t) * 0.35 + 0.20 * u + 0.085 * u * u; return [s.at[0] + x, s.at[1] + y, 0.62 * M.smooth(0, 2.4, t), 1.06 + 0.16 * u];
     }
     prepare(u, glass, s, room) {
-      const c = this.map, gl = INK.gl, n = this.q.tier > 1 ? 384 : 256;
+      const c = this.map, gl = INK.gl, n = Math.round((this.q.tier > 1 ? 384 : 256) * this.q.thin);
       this.pose(this.T, s, room.lean);
       const b = (this.u = Object.assign({ uSh: this.tex, uId: this.ids, uBird: this.bird, uFlap: this.flap, uPose: this.posey, uF: s.focus, uPull: this.pull, uGain: this.gain }, glass.u));
       if (!this.idsDrawn) { this.geometry(this.pr.id, b, { target: this.ids, clear: [0, 0, 0, 1] }); this.idsDrawn = true; }

@@ -44,6 +44,8 @@
       };
       const np = wide ? [0.42, -0.907] : tall ? [0.16, -0.987] : [0.30, -0.954]; this.shadeP = [...np, under(this.pPool.at(0), np, wp, 0.042), 0.05]; this.shadeE = [0, -1, under(this.pEye, [0, -1], we, 0.03), 0.05];
       this.pool.cover([-1, 0.72, 0.76, 0.80, 0.84, 0.88, 0.93].map((c) => { const p = this.pPool.at(c); return INK.camera(p.pos, p.at, p.fov, w, h, p.sh); }));
+      // the rain: on a tall screen the shore stands above the words
+      const wr = words.rain; this.dip = wide ? 13 * rad : M.clamp(-Math.atan(((wr ? wr[1] : -1) + 0.17) * tn(76)), 6 * rad, 17 * rad);
       // the room
       const nar = wide ? Math.max(0, 1.72 - asp) * 0.42 : 0, A = (this.at0 = [-0.1, -0.12]), l = this.room.lean, d0 = 0.035, c0 = [A[0] + l[0] * d0, A[1] + l[1] * d0, d0], z = [0, 0];
       this.pRoom = new P(wide ? [
@@ -67,10 +69,10 @@
       const w = this.w, P = this.pool, h = this.hand, rate = c < 3 ? 1 - sm(0.665, 0.70, c) : 1; w.rate = rate;
       if (this.awake) w.age += dt * Math.max(rate, 0.0); w.t = M.smoother(0.5, 6.4, w.age); w.stir *= Math.exp(-dt * 0.7);
       const p = h.on && rate > 0.4 && this.cam ? INK.hitZ(this.cam, h.x, h.y, 0) : null;
-      if (p && h.tap) { P.touch(p[0], p[1], p[0], p[1], -0.030, 0.034); w.stir = Math.min(1, w.stir + 0.35); w.drop = p; }
+      if (p && h.tap) { P.touch(p[0], p[1], p[0], p[1], -0.22, 0.046); w.stir = Math.min(1, w.stir + 0.35); w.drop = p; }
       if (p && w.last) {
-        const dx = p[0] - w.last[0], dy = p[1] - w.last[1], d = Math.hypot(dx, dy), k = h.down ? 1 : 0.42;
-        if (d > 0.003 && d < 0.7) { P.touch(w.last[0], w.last[1], p[0], p[1], -0.017 * k * Math.min(1, d * 16), 0.030); P.push(p[0], p[1], M.clamp(dx / dt, -1, 1), M.clamp(dy / dt, -1, 1), 0.13); w.stir = Math.min(1, w.stir + d * k * 1.2); }
+        const dx = p[0] - w.last[0], dy = p[1] - w.last[1], d = Math.hypot(dx, dy), k = h.down ? 1 : 0.40;
+        if (d > 0.003 && d < 0.7) { P.touch(w.last[0], w.last[1], p[0], p[1], -0.062 * k * Math.min(1, d * 16), 0.031); P.push(p[0], p[1], M.clamp(dx / dt, -1, 1), M.clamp(dy / dt, -1, 1), 0.13); w.stir = Math.min(1, w.stir + d * k * 1.2); }
       }
       if (!p || !w.last || Math.hypot(p[0] - w.last[0], p[1] - w.last[1]) > 0.003) w.last = p;
       P.step(dt, rate);
@@ -101,6 +103,8 @@
         b.speed = (b.T - T) / dt;
       } else b.speed = 0;
     }
+    /* arriving somewhere without having walked there */
+    land(c) { const b = this.br; b.T = c > 2.9 ? END : 0; b.was = c; this.w.last = null; }
     strike(hit, c) { const b = this.br; if (b.T > 0) return; b.from = Math.min(2.16, c); b.T = 1e-3; if (hit) { b.hit = hit; this.sh.strike(hit, 5 + ((Math.random() * 1000) | 0)); } b.blow = (b.blow || 0) + 1; }
     paneAt(nx, ny) { if (!this.cam) return null; const d = this.br.d || 1.8, p = INK.hitZ(this.cam, nx, ny, d); if (!p) return null; const x = p[0] - (this.at0[0] + this.room.lean[0] * d + this.sw.x), y = p[1] - (this.at0[1] + this.room.lean[1] * d); return Math.abs(x) < 0.5 && Math.abs(y) < 0.5 ? [M.clamp(x, -0.40, 0.40), M.clamp(y, -0.40, 0.40)] : null; }
     drawRoom(c, dst) {
@@ -143,7 +147,7 @@
     /* ----------------------------------------------------------------- rain */
     stepRain(dt, c) { const h = this.hand, r = this.rn, stop = r.hold || (c > 4.47 && c < 4.80); r.stop += ((stop ? 1 : 0) - r.stop) * M.damp(4, dt); this.rain.step(dt, stop, h.px * (this.wide ? 17 : 9), -15 + h.py * 5); }
     drawRain(c, dst) {
-      const w = this.wide, p = ((w ? 13 : 17) + 2.5 * (c - 4)) * rad, far = 1 - sm(3.97, 4.12, c), cam = this.cameraOf({ pos: [0, 1.5, 0], at: [0, 1.5 + Math.sin(p), -Math.cos(p)], fov: (w ? 62 : 76) * (1 - 0.35 * far), sh: [0, 0] }, 0);
+      const w = this.wide, p = this.dip + 2.5 * (c - 4) * rad, far = 1 - sm(3.97, 4.12, c), cam = this.cameraOf({ pos: [0, 1.5, 0], at: [0, 1.5 + Math.sin(p), -Math.cos(p)], fov: (w ? 62 : 76) * (1 - 0.35 * far), sh: [0, 0] }, 0);
       this.rain.render(cam, { bow: sm(4.02, 4.16, c), drops: 1, wet: 1, house: w ? [0.16, 0.012] : [0.10, 0.012] }, dst); return INK.grade({ exposure: 1.7, sat: 1.06, bloom: 0.12 });
     }
 
@@ -183,8 +187,9 @@
       if (has(0) || has(5)) this.stepPool(dt, c); else this.w.last = null;
       if (has(1)) this.stepRoom(dt, c); else if (c < 1) { this.br.T = 0; this.br.was = c; } else { this.br.T = c > 2.9 ? END : this.br.T; this.br.was = c; }
       if (has(2)) this.stepLab(dt, c); if (has(3)) this.stepRain(dt, c); if (has(4) && this.follow) this.follow.step(dt); if (has(5)) this.stepEye(dt, c);
-      h.tap = false; return w;
+      h.tap = false; this.letGo(); return w;
     }
+    letGo() { const h = this.hand; if (h.off) { h.down = h.used = false; if (h.off > 1) h.on = false; h.off = 0; } }
     draw(c, w, target) {
       const D = [this.drawPool, this.drawRoom, this.drawLab, this.drawRain, this.drawMine, this.drawEye], P = this.post, shut = this.lid < 0.002; let g, src = P.a;
       if (shut) g = INK.grade({}); // behind closed lids there is nothing to draw
