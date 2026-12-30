@@ -151,7 +151,41 @@
     return g;
   }
 
-  const api = { Glass, solve, half };
+  /* The same pane as a solid object. The light has to leave the exit face at an angle whose tangent is move / focus, and Snell's law
+     fixes the slope that does it: tan a = sin t / (n - cos t). Slopes are laid on a regular grid and summed into a height by one more Poisson solve.
+     Returns heights of the n x n cells, in pane widths, rows from the bottom up. o: focus in pane widths, index of the material */
+  function relief(g, o) {
+    const n = g.w, N = n + 1, m = g.moves(), D = new Float32Array(n * n * 2), seen = new Uint8Array(n * n), P = (i, j) => { const k = (j * N + i) * 2; return [i / n + m[k], j / n + m[k + 1], -m[k], -m[k + 1]]; };
+    const tri = (a, b, c) => { // fill the cells whose centres lie in this triangle of glass
+      const x0 = Math.max(0, Math.ceil(Math.min(a[0], b[0], c[0]) * n - 0.5)), x1 = Math.min(n - 1, Math.floor(Math.max(a[0], b[0], c[0]) * n - 0.5)), y0 = Math.max(0, Math.ceil(Math.min(a[1], b[1], c[1]) * n - 0.5)), y1 = Math.min(n - 1, Math.floor(Math.max(a[1], b[1], c[1]) * n - 0.5));
+      const d = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]); if (Math.abs(d) < 1e-14) return;
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const px = (x + 0.5) / n - a[0], py = (y + 0.5) / n - a[1], u = (px * (c[1] - a[1]) - (c[0] - a[0]) * py) / d, v = ((b[0] - a[0]) * py - px * (b[1] - a[1])) / d; if (u < -1e-6 || v < -1e-6 || u + v > 1 + 1e-6) continue; const k = y * n + x; for (let q = 0; q < 2; q++) D[k * 2 + q] = a[2 + q] + (b[2 + q] - a[2 + q]) * u + (c[2 + q] - a[2 + q]) * v; seen[k] = 1; }
+    };
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const a = P(i, j), b = P(i + 1, j), c = P(i, j + 1), d = P(i + 1, j + 1); tri(a, b, d); tri(a, d, c); }
+    for (let pass = 0; pass < 8; pass++) for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const k = j * n + i; if (seen[k]) continue; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const x = i + a, y = j + b; if (x >= 0 && y >= 0 && x < n && y < n && seen[y * n + x]) { D[k * 2] = D[(y * n + x) * 2]; D[k * 2 + 1] = D[(y * n + x) * 2 + 1]; seen[k] = 1; break; } } }
+    const S = new Float32Array(n * n * 2); for (let k = 0; k < n * n; k++) { const x = D[k * 2], y = D[k * 2 + 1], l = Math.hypot(x, y); if (l < 1e-9) continue; const t = Math.atan(l / o.focus), s = Math.sin(t) / (o.index - Math.cos(t)) / l; S[k * 2] = x * s; S[k * 2 + 1] = y * s; }
+    const q = new Glass(n, n); let sum = 0;
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const k = j * n + i, X = (a) => (a < 0 || a >= n - 1 ? 0 : 0.5 * (S[(j * n + a) * 2] + S[(j * n + a + 1) * 2])), Y = (a) => (a < 0 || a >= n - 1 ? 0 : 0.5 * (S[(a * n + i) * 2 + 1] + S[((a + 1) * n + i) * 2 + 1])); sum += q.r[k] = (X(i) - X(i - 1) + Y(j) - Y(j - 1)) * n; }
+    q.poisson(sum / (n * n)); let lo = Infinity, hi = -Infinity; for (let k = 0; k < n * n; k++) { lo = Math.min(lo, q.v[k]); hi = Math.max(hi, q.v[k]); }
+    const h = new Float32Array(n * n); for (let k = 0; k < n * n; k++) h[k] = q.v[k] - lo; h.tall = hi - lo; return h;
+  }
+  /* Binary STL, millimetres. The relief faces the wall, so in the file, seen from above the relief, left and right are exchanged. */
+  function stl(h, n, o) {
+    const mm = o.size, base = o.base, T = 2 * (n - 1) * (n - 1) + 4 * (n - 1) * 3, buf = new ArrayBuffer(84 + 50 * T), d = new DataView(buf); let p = 84;
+    'Inkisar: a pane that gathers light'.split('').forEach((c, i) => d.setUint8(i, c.charCodeAt(0))); d.setUint32(80, T, true);
+    const V = (i, j, z) => [mm * (1 - i / (n - 1)), mm * (j / (n - 1)), z], A = (i, j) => V(i, j, base + h[j * n + i] * mm), Z = (i, j) => V(i, j, 0);
+    const f = (a, b, c) => { const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]], x = u[1] * v[2] - u[2] * v[1], y = u[2] * v[0] - u[0] * v[2], z = u[0] * v[1] - u[1] * v[0], l = Math.hypot(x, y, z) || 1; [x / l, y / l, z / l, ...a, ...b, ...c].forEach((q, i) => d.setFloat32(p + i * 4, q, true)); p += 50; };
+    const m = n - 1, c = [mm / 2, mm / 2, 0];
+    for (let j = 0; j < m; j++) for (let i = 0; i < m; i++) { f(A(i, j), A(i, j + 1), A(i + 1, j + 1)); f(A(i, j), A(i + 1, j + 1), A(i + 1, j)); }
+    for (let i = 0; i < m; i++) {
+      f(Z(i, 0), A(i, 0), A(i + 1, 0)); f(Z(i, 0), A(i + 1, 0), Z(i + 1, 0)); f(Z(i, m), A(i + 1, m), A(i, m)); f(Z(i, m), Z(i + 1, m), A(i + 1, m));
+      f(Z(0, i), A(0, i + 1), A(0, i)); f(Z(0, i), Z(0, i + 1), A(0, i + 1)); f(Z(m, i), A(m, i), A(m, i + 1)); f(Z(m, i), A(m, i + 1), Z(m, i + 1));
+      f(c, Z(i, 0), Z(i + 1, 0)); f(c, Z(i + 1, m), Z(i, m)); f(c, Z(0, i + 1), Z(0, i)); f(c, Z(m, i), Z(m, i + 1));
+    }
+    return buf;
+  }
+
+  const api = { Glass, solve, half, relief, stl };
   if (typeof module !== 'undefined' && module.exports) { module.exports = api; return; }
   root.INK = root.INK || {}; root.INK.solver = api;
 
@@ -159,6 +193,7 @@
   if (typeof WorkerGlobalScope !== 'undefined' && root instanceof WorkerGlobalScope) {
     root.onmessage = (e) => {
       const d = e.data, t = performance.now();
+      if (d.stl) { const g = solve(d.p, d.w, d.h, d.plan), h = relief(g, d.stl), b = stl(h, d.w, d.stl); root.postMessage({ id: d.id, stl: b, tall: h.tall * d.stl.size, last: true }, [b]); return; }
       solve(d.p, d.w, d.h, d.plan, (g, left) => { if (left > (d.show || 0)) return; const moves = g.moves(); root.postMessage({ id: d.id, moves, w: g.w, h: g.h, last: left === 0, err: left === 0 ? g.error() : 0, ms: performance.now() - t }, [moves.buffer]); });
     };
   }

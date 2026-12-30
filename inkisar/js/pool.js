@@ -40,6 +40,12 @@ float relief(vec2 q,out vec3 col,out float wet){
 void main(){vec2 q=vUv*uK;vec3 c,z;float w,x,e=.004;float h=relief(q,c,w),a=relief(q+vec2(e,0),z,x),b=relief(q+vec2(0,e),z,x);
   o=vec4(sqrt(max(c,0.)),w);n=vec4(vec2(h-a,h-b)/e*.5+.5,h*8.,1.);}`;
 
+  const WET = NOISE + `
+uniform vec4 uKeep;uniform vec2 uSlabAt; // front, softness, slab, plaster
+float outside(vec2 s){vec2 a=abs(s-uSlabAt)-.5;return length(max(a,0.))+min(max(a.x,a.y),0.);}
+float wetAt(vec2 s){if(uKeep.x>8.)return 1.;float d=max(outside(s),-.12)+(fbm(s*3.2+7.)-.5)*.30+(vn(s*15.)-.5)*.030;return smoothstep(-uKeep.y,uKeep.y,uKeep.x-d);}
+`;
+
   /* -------------------------------------------------------------- the water */
   const SIM_FS = `
 in vec2 vUv;out vec4 o;uniform sampler2D uT;uniform vec2 uPx;uniform vec4 uR,uSeg;uniform vec3 uHit;uniform float uC,uDamp;
@@ -71,20 +77,20 @@ void main(){
 }`;
 
   /* Light on the floor. Each vertex is a ray: where it met the water, and where it lands. */
-  const RAY_VS = INK.MOVES + `
+  const RAY_VS = WET + INK.MOVES + `
 uniform vec2 uN,uShift;uniform vec4 uR;uniform float uT,uKap;uniform sampler2D uS;out vec2 vX,vD,vY;
 void main(){
   vec2 y=mix(uR.xy,uR.zw,strip(uN)),x=y,p=y;
   float e=max(abs(y.x),abs(y.y));if(e<.5){vec2 m=moves(y+.5)*(1.-smoothstep(.40,.499,e));x=y+m;p=y+m*(1.-uT);} // at the rim the shape has melted into plain water
-  vec2 s=(x-uShift-uR.xy)/(uR.zw-uR.xy),w=uKap*textureLod(uS,s,0.).rg;p+=w; // light leans towards deeper water
+  vec2 s=(x-uShift-uR.xy)/(uR.zw-uR.xy),w=uKap*textureLod(uS,s,0.).rg*wetAt(x-uShift);p+=w; // light leans towards deeper water
   vX=x;vY=y;vD=p-x;gl_Position=vec4((p-uR.xy)/(uR.zw-uR.xy)*2.-1.,0.,1.);
 }`;
-  const RAY_FS = INK.SHARP + `
+  const RAY_FS = WET + INK.SHARP + `
 in vec2 vX,vD,vY;out vec4 o;uniform vec2 uPx,uShift;uniform vec4 uR,uWall;uniform sampler2D uP;
 void main(){
   float l=gather(vX,vY+.5,uPx);vec2 s=vX-uShift;
   l*=1.-smoothstep(-uWall.w,uWall.w,dot(s,uWall.xy)-uWall.z);
-  l*=1.-.93*texture(uP,(s-uR.xy)/(uR.zw-uR.xy)).r;
+  l*=1.-.93*texture(uP,(s-uR.xy)/(uR.zw-uR.xy)).r*wetAt(s);
   o=vec4(l,l*vD,1.);
 }`;
 
@@ -93,13 +99,13 @@ void main(){
 // a bract of bougainvillea; p in -1..1, tip at +x. returns distance-like value, negative inside
 float bract(vec2 p){float u=p.x*.5+.5;float w=.60*pow(max(u,0.),.42)*pow(max(1.-u,0.),.62)*(1.+.25*(1.-u))*1.55;return max(abs(p.y)-w,abs(p.x)-1.);}
 `;
-  const PETAL_VS = `
-uniform vec4 uA[24];uniform vec4 uB[24];uniform mat4 uVP;uniform vec4 uR;uniform float uFlat,uLift;out vec2 vP;flat out vec4 vI;out vec3 vW;
+  const PETAL_VS = WET + `
+uniform float uDepth;uniform vec4 uA[24];uniform vec4 uB[24];uniform mat4 uVP;uniform vec4 uR;uniform float uFlat,uLift;out vec2 vP;flat out vec4 vI;out vec3 vW;
 void main(){
   vec2 q=vec2(gl_VertexID==1||gl_VertexID==2||gl_VertexID==4?1.:-1.,gl_VertexID==2||gl_VertexID==4||gl_VertexID==5?1.:-1.);vP=q*1.12;
   vec4 a=uA[gl_InstanceID],b=uB[gl_InstanceID];vI=vec4(b.x,b.y,a.w,a.z);
   vec2 d=vec2(cos(a.w),sin(a.w)),w=a.xy+(d*vP.x+vec2(-d.y,d.x)*vP.y)*a.z;
-  vW=vec3(w,uLift+a.z*.10);
+  vW=vec3(w,uLift+a.z*.10-uDepth*(1.-wetAt(a.xy)));
   gl_Position=uFlat>.5?vec4((w-uR.xy)/(uR.zw-uR.xy)*2.-1.,0.,1.):uVP*vec4(vW,1.);
 }`;
   const PMASK_FS = PETAL + `in vec2 vP;flat in vec4 vI;in vec3 vW;out vec4 o;void main(){float d=bract(vP);o=vec4(1.-smoothstep(-.05,.05,d));}`;
@@ -125,8 +131,8 @@ void main(){
 
   /* ------------------------------------------------------- what the eye sees */
   const SEE_VS = `uniform mat4 uIVP;uniform vec3 uEye;out vec3 vR;out vec2 vUv;void main(){vec2 p=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);vUv=p*.5+.5;vec4 f=uIVP*vec4(p,1.,1.);vR=f.xyz/f.w-uEye;gl_Position=vec4(p,0.,1.);}`;
-  const SEE_FS = NOISE + `
-in vec3 vR;in vec2 vUv;out vec4 o;
+  const SEE_FS = WET + `
+uniform sampler2D uPlas,uFlat;in vec3 vR;in vec2 vUv;out vec4 o;
 uniform sampler2D uS,uC,uTile,uTileN,uPet;uniform vec4 uR;uniform vec3 uEye,uSunD,uSunC,uSkyC;uniform float uDepth,uScale,uTime,uDisp,uTurb,uFine,uGlint,uCauK;uniform vec2 uShift,uCpx;uniform vec4 uWall;
 vec2 at(vec2 p){return (p-uR.xy)/(uR.zw-uR.xy);}
 vec3 light(vec2 p){ // the picture in five colours, each bent a little differently
@@ -159,6 +165,16 @@ void main(){
   vec3 R=reflect(rd,Ns);c=c*(1.-F)+sky(R)*F*1.5;
   float open=1.-smoothstep(-uWall.w,uWall.w,dot(s,uWall.xy)-uWall.z);
   float rs=max(dot(R,uSunD),0.);c+=open*uSunC*uGlint*(pow(rs,2600.)*90.+pow(rs,240.)*1.2)*F*8.;
+  if(uKeep.x<8.){ // the water has stopped; it leaves, and one square of it stays, thin and clear
+    float wet=wetAt(s),d=outside(s);vec2 e=s-uSlabAt;bool in_=d<0.;float kd=uDepth/-rd.z;vec2 f0=s+rd.xy*kd,g0=f0;
+    if(in_&&uKeep.z>0.)f0+=texture(uFlat,e+.5).rg*uKeep.z*.35;
+    vec4 t0=texture(uTile,f0*uScale);vec3 a0=t0.rgb*t0.rgb;vec2 n0=(texture(uTileN,f0*uScale).rg-.5)*2.;
+    vec4 pl=texture(uPlas,f0*.42);vec2 pg=(pl.rg-.5)*.26;vec3 white=vec3(.838,.818,.780)*(.93+.10*pl.b);
+    float b=smoothstep(0.,1.,uKeep.w*1.6-.6*fbm(f0*2.6+3.));a0=mix(a0*1.12+.02,white,b);n0=mix(n0*1.6,-pg,b);
+    vec3 T0=normalize(vec3(n0,1.)),L0=light(f0);vec3 q0=a0*(uSunC*L0*max(dot(T0,uSunD),0.)+uSkyC*mix(mix(.55,1.,t0.a),1.,b));
+    if(in_){float e0=.5-max(abs(e.x),abs(e.y)),F0=.04+.96*pow(1.-max(-rd.z,0.),5.);vec3 h=q0*vec3(.955,.985,.975)*(1.-F0)+sky(reflect(rd,vec3(0.,0.,1.)))*F0;h+=(uSkyC*.6+uSunC*.40)*(exp(-e0*170.)+.35*exp(-abs(e0-.016)*300.));q0=mix(q0,h,uKeep.z);}
+    float rim=exp(-abs(wet-.5)*9.)*step(.02,wet)*step(wet,.98);c=mix(q0,c,wet)+rim*(uSkyC*.35+uSunC*.05);
+  }
   o=vec4(min(c,vec3(60.)),1.);
 }`;
 
@@ -188,7 +204,7 @@ void main(){
       const s = this.q.tier > 1 ? 2048 : this.q.tier ? 2048 : 1024, gl = INK.gl; this.K = 8;
       const t = INK.target(s, s, ['rgba8', 'rgba8'], { repeat: true, mip: true, aniso: true });
       INK.pass(this.pr.tile, { uK: this.K }, t); t.texs.forEach((x) => { gl.bindTexture(gl.TEXTURE_2D, x.tex); gl.generateMipmap(gl.TEXTURE_2D); });
-      this.tile = t; this.scale = 1 / (this.K * 0.185);
+      this.tile = t; this.scale = 1 / (this.K * 0.185); this.flat = INK.target(256, 256, 'rgba16f');
     }
     /* the part of the water that the camera can see, and textures that cover it */
     frame(cam) {
@@ -224,14 +240,16 @@ void main(){
       this.frame(cam); const R = this.R, w = R[2] - R[0], h = R[3] - R[1], P = this.pr, A = this.pa, B = this.pb;
       let n = 0; const drift = o.wind || 0;
       if (o.petals !== 0) for (const p of this.petals) for (let j = 0; j < p.n && n < 24; j++, n++) { const a = p.a + (j * 6.2832) / 3 + (p.n > 1 ? (j - 1) * 0.12 : 0), k = p.s * (p.n > 1 ? 0.92 : 1), f = p.n > 1 ? k * 0.86 : 0, e = o.petals == null ? 1 : o.petals; A.set([p.x + Math.cos(a) * f + (1 - e) * (p.x > 0 ? 0.8 : -0.8), p.y + Math.sin(a) * f, k, a], n * 4); B.set([p.r * 0.8 + j * 0.1, p.r2, 0, 0], n * 4); }
-      const pu = { uA: A, uB: B, uR: R, uVP: cam.vp, uLift: 0.004 };
+      const keep = o.keep || [9, 0.02, 0, 0], ku = { uKeep: keep, uSlabAt: [-this.shift[0], -this.shift[1]], uDepth: this.depth };
+      const pu = Object.assign({ uA: A, uB: B, uR: R, uVP: cam.vp, uLift: 0.004 }, ku);
+      if (keep[0] < 8 && this.flatRev !== glass.rev) { this.flatRev = glass.rev; glass.flat(this.flat); }
       INK.draw(P.pm, Object.assign({ uFlat: 1 }, pu), { count: 6, instances: Math.max(1, n), target: this.pmask, blend: 'add', clear: [0, 0, 0, 0] }); this.pmask.mips();
       INK.pass(P.grad, { uT: this.sim.read, uP: this.pmask, uPx: [1 / this.sim.w, 1 / this.sim.h], uPp: [2 / this.pmask.w, 2 / this.pmask.h], uR: R, uW: this.W, uPh: this.ph, uAmp: o.amp, uSim: 1, uCalm: o.calm || 0, uMen: 0.32 }, this.grad);
       const wall = o.wall || [0, 0, 9, 1], c = this.cau, m = this.q.tier ? 256 : 192, nx = Math.round(w * m), ny = Math.round(h * m);
-      INK.draw(P.ray, Object.assign({ uN: [nx, ny], uR: R, uShift: this.shift, uKap: this.depth * 0.25, uS: this.grad, uP: this.pmask, uPx: [w / c.w, h / c.h], uT: o.t, uWall: wall }, glass.u), { mode: 'TRIANGLE_STRIP', count: 2 * (nx + 1), instances: ny, target: c, blend: 'add', clear: [0, 0, 0, 0] });
+      INK.draw(P.ray, Object.assign({ uN: [nx, ny], uR: R, uShift: this.shift, uKap: this.depth * 0.25, uS: this.grad, uP: this.pmask, uPx: [w / c.w, h / c.h], uT: o.t, uWall: wall }, ku, glass.u), { mode: 'TRIANGLE_STRIP', count: 2 * (nx + 1), instances: ny, target: c, blend: 'add', clear: [0, 0, 0, 0] });
       INK.blur(c, this.tmp, Math.max(0.6, this.kc * (o.blur || 0.0011)));
       const sun = o.sun || [4.7, 4.0, 3.0], sky = [0.42, 0.60, 0.82];
-      INK.pass(P.see, { uIVP: cam.ivp, uEye: cam.pos, uS: this.grad, uC: c, uTile: this.tile.texs[0], uTileN: this.tile.texs[1], uPet: this.pmask, uR: R, uSunD: this.sunD, uSunC: sun, uSkyC: sky, uDepth: this.depth, uScale: this.scale, uTime: this.time % 600, uDisp: 0.05, uTurb: 1, uFine: 0.62, uGlint: o.glint == null ? 1 : o.glint, uCauK: 1, uShift: this.shift, uCpx: [1 / c.w, 1 / c.h], uWall: wall }, o.target);
+      INK.pass(P.see, Object.assign({ uPlas: this.plaster || this.tile.texs[1], uFlat: this.flat }, ku, { uIVP: cam.ivp, uEye: cam.pos, uS: this.grad, uC: c, uTile: this.tile.texs[0], uTileN: this.tile.texs[1], uPet: this.pmask, uR: R, uSunD: this.sunD, uSunC: sun, uSkyC: sky, uDepth: this.depth, uScale: this.scale, uTime: this.time % 600, uDisp: 0.05, uTurb: 1, uFine: 0.62, uGlint: o.glint == null ? 1 : o.glint, uCauK: 1, uShift: this.shift, uCpx: [1 / c.w, 1 / c.h], uWall: wall }), o.target);
       if (n) INK.draw(P.pet, Object.assign({ uFlat: 0, uSunD: this.sunD, uSunC: sun, uSkyC: sky, uEye: cam.pos, uWall: wall }, pu), { count: 6, instances: n, target: o.target, blend: 'over' });
     }
   };

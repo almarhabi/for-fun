@@ -80,7 +80,7 @@ void main(){vec4 s=texture(uT,vUv)*.2270270270;vec2 a=uD*1.3846153846,b=uD*3.230
     set(moves, w, p, n) { this.put('a', moves, w); this.picture('a', p, n); this.k = 0; }
     toward(moves, w, p, n) { this.put('b', moves, w); this.picture('b', p, n); this.k = 0; } // then raise k from 0 to 1 and call settle()
     settle() { const t = this.a, p = this.pic; this.a = this.b; this.b = t; this.pic = { a: p.b, b: p.a }; this.k = 0; this.rev++; }
-    get u() { return { uM0: this.a, uM1: this.b, uMk: this.k, uPic: this.k > 0.5 ? this.pic.b : this.pic.a, uSharp: this.k > 0 && this.k < 1 ? 0 : 1 }; }
+    get u() { return { uM0: this.a, uM1: this.b, uMk: this.k, uPic: this.k > 0.5 ? this.pic.b : this.pic.a, uSharp: this.loose || (this.k > 0 && this.k < 1) ? 0 : 1 }; }
     /* t: how far along (1 = in focus); side: how many pane widths the target spans; box: part of the target, in pixels */
     light(target, t, side, o) {
       o = o || {}; const n = o.n || this.n, b = o.box || [0, 0, target.w, target.h], cx = ((b[0] + b[2] / 2) / target.w) * 2 - 1, cy = ((b[1] + b[3] / 2) / target.h) * 2 - 1;
